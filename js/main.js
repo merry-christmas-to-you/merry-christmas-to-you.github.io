@@ -158,22 +158,21 @@ function gift() {
   tree = null;
   cone = new Cone(im, theme, seed, null);
   cone.size(W, H, S, OX, OY);
-  cone.onland = () => { sound.thud(); buttons([]); };
+  cone.onland = () => { sound.thud(); note(''); buttons([]); };
   cone.onborn = plant;
   setMode('gift');
-  direct();
-  note(''); hint = 2; // 对方自己会动手就不出声，停住了才提示一句
+  buttons([['种下松果', () => cone?.plant(), 'sr']]); // 看不见，留给读屏和键盘
+  note('把松果拖进雪里');
 }
-const direct = () => buttons([['直接看信', () => { if (!tree) { plant(); tree.skip(); } gather(); }]]);
 function plant() {
   const pieces = Array.from({ length: 420 }, () => ({ x: 238 + (Math.random() + Math.random() - 1) * 110, y: 644 + Math.random() * 18, c: cone.pick() }));
   tree = new Tree(im, theme, seed, pieces, drawFront(canvas(412, 537)));
   tree.size(W, H, S, OX, OY);
-  tree.t = 0.86; tree.bump = 1.5;
+  tree.t = -1.5; // 先冒芽，再一路长高
   tree.onring = sound.bell;
   tree.ongrown = grown;
   sound.wind(0.8);
-  if (cone.stage !== 'born') cone = null; // 小松果留在根上，等树干长粗把它盖住
+  cone = null;
   setMode('tree');
   note(''); buttons([]);
   if (calm) { tree.skip(); grown(); }
@@ -236,10 +235,9 @@ async function receive(hash) {
   choose(o.scene);
   gift();
 }
-let hint = 0;
 function gather() {
   if (tree.gathering != null) return;
-  note(''); buttons([]); cone = null; hint = 0;
+  note(''); buttons([]); cone = null;
   sound.wind(1);
   tree.gather();
   tree.ongather = () => {
@@ -262,6 +260,7 @@ stage.addEventListener('pointerdown', (e) => {
   const [x, y] = at(e);
   try { stage.setPointerCapture(e.pointerId); } catch { /* 合成事件没有指针可抓 */ }
   if (mode === 'gift' && cone?.hold(x, y)) note('');
+  else if (mode === 'gift' && cone?.stage === 'gift' && y > 610 && y < 720) cone.plant(); // 直接点雪地也行
   if (mode === 'cone' && cone && Math.abs(x - 238) < 90 && y > DESK - 180 && y < DESK + 20) { cone.poke(x < 238 ? 3 : -3); sound.tok(); }
   if (mode === 'tree' && tree?.grown && tree.gathering == null && Math.hypot(x - 238, y - 246) < 46) { gather(); return; }
   last = { x, y, t: e.timeStamp };
@@ -283,7 +282,7 @@ stage.addEventListener('pointermove', (e) => {
   }
 });
 let puff = 0;
-const up = () => { if (cone) cone.drop(); last = null; };
+const up = () => { if (cone) { cone.drop(); if (mode === 'gift' && cone.stage === 'gift') note('把松果拖进雪里'); } last = null; };
 stage.addEventListener('pointerup', up);
 stage.addEventListener('pointercancel', up);
 stage.addEventListener('pointerleave', () => { last = null; });
@@ -311,7 +310,6 @@ function frame(now) {
     cone.update(dt * (calm && mode === 'break' ? 2 : 1));
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     if (cone) cone.draw(g, W, H);
-    if (cone && tree && tree.t > 2.1) cone = null;
     if (cone?.crumble && mode === 'break' && Math.random() < 0.3) sound.rip(0.15);
   }
   if (tree) {
@@ -327,9 +325,6 @@ function frame(now) {
       g.setTransform(DPR, 0, 0, DPR, 0, 0);
       tree.draw(g, W, H, 1);
     }
-  }
-  if (hint > 0 && (hint -= dt) <= 0) {
-    if (mode === 'gift' && cone?.stage === 'gift' && !cone.grab) note('把它按进雪里');
   }
 }
 

@@ -101,7 +101,6 @@ export class Tree {
     });
     this.wood = [];
     const push = (pts, w0, w1, t0, t1, z = 0) => this.wood.push({ pts, w0, w1, t0, t1, z });
-    push([[240, 672], [239, 600], [238, 520], [238, 430], [238, 350], [238, 262]], 27, 4, 0.7, 2.6);
     TIERS.forEach((_, n) => {
       for (let k = 0; k < 6; k++) {
         const a = ((k + 0.5) / 6 - 0.5) * 2.9 + (r() - 0.5) * 0.2;
@@ -215,6 +214,32 @@ export class Tree {
       if (px >= 0 && py >= 0 && px < w && py < h) this.p[py * w + px] = tone[k];
     }
   }
+  // 从一根小芽一直长成树干：同一根茎，越长越高、越来越粗，从下往上变成木头
+  stem() {
+    const t = this.t; const full = 410;
+    const h = 42 * smooth(-1.4, -0.3, t) + (full - 42) * smooth(-0.35, 2.7, t);
+    if (h < 3) return;
+    const g = h / full; const { s, ox, oy } = this.view; const { width: bw, height: bh } = this.buf;
+    const base = lerp(676 - (5.4 + this.bump) * 3 + 3, 672, smooth(0.12, 0.5, g));
+    const R = this.tm.ramp; const W = this.theme.wood; const rows = Math.round(h / PX);
+    const at = (i) => { const y = base - i * PX; return [(CX + 1 - g + this.wind * 4 * clamp((GROUND - y) / 420, 0, 1) ** 2) / PX + ox / (PX * s), Math.round(y / PX + oy / (PX * s))]; };
+    const dot = (x, y, c, m = 1) => { if (x >= 0 && y >= 0 && x < bw && y < bh) this.p[y * bw + x] = (255 << 24) | (Math.min(255, c[2] * m) << 16) | (Math.min(255, c[1] * m) << 8) | Math.min(255, c[0] * m); };
+    for (let i = 0; i <= rows; i++) {
+      const U = (i * PX) / full; const [cx, Y] = at(i);
+      const wd = (lerp(27, 4, Math.min(1, U) ** 0.7) + 13 * Math.max(0, 1 - i / 8) ** 2) * g ** 1.25 * Math.min(1, (1 - i / rows) * 6 + 0.3);
+      const half = Math.max(0.5, wd / PX / 2); const old = smooth(0.1, 0.42, g - U * 0.55); const c = R[2].map((v, k) => lerp(v, W[k], old));
+      for (let q = Math.round(cx - half); q < Math.round(cx + half) || q === Math.round(cx - half); q++) {
+        const side = (q + 0.5 - cx) / half; const grain = ((q * 7 + (Y >> 2) * 13) % 5) === 0 ? 0.12 * old : 0;
+        dot(q, Y, c, half < 0.8 ? 1.1 : (side < -0.35 ? 1.45 : side < 0.3 ? 1.12 : 0.76) + grain);
+      }
+    }
+    const keep = 1 - smooth(2.1, 3.1, t); // 嫩叶一直跟着芽尖往上走，松针长满后才收起来
+    for (let k = 0; k < 5 && keep > 0; k++) {
+      const row = rows - k * 9 - 1; if (k && row < 9) break;
+      const len = Math.round((k ? 6 * smooth(9, 26, row) * (1 - k * 0.08) : 1 + 4 * smooth(-1.1, -0.3, t) + 2 * smooth(0.2, 1, t)) * keep); const [cx, Y] = at(row); const X = Math.round(cx - 0.5);
+      for (const d of [-1, 1]) for (let i = 1; i <= len; i++) { const y = Y - Math.round(i * 0.7); dot(X + d * i, y, R[d < 0 ? 4 : 3]); dot(X + d * i, y + 1, R[3]); if (len > 3 && i > 1 && i < len) dot(X + d * i, y - 1, R[d < 0 ? 5 : 4]); }
+    }
+  }
   limb(b, fade) {
     const k = clamp((this.t - b.t0) / (b.t1 - b.t0), 0, 1);
     if (!k || fade >= 1) return;
@@ -222,7 +247,7 @@ export class Tree {
     const { s, ox, oy } = this.view;
     const total = b.pts.length - 1;
     const steps = Math.ceil(b.pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - b.pts[i][0], p[1] - b.pts[i][1]), 0) / 1.6);
-    const W = this.theme.wood;
+    const W = this.theme.wood.map((v, q) => lerp(this.tm.ramp[2][q], v, smooth(0.2, 1, (this.t - b.t0) / 1.6))); // 新枝也是先嫩后老
     for (let i = 0; i <= steps * k; i++) {
       const u = (i / steps) * total;
       const n = Math.min(total - 1, u | 0);
@@ -232,7 +257,7 @@ export class Tree {
       const cr = (a) => 0.5 * (2 * p1[a] + (p2[a] - p0[a]) * f + (2 * p0[a] - 5 * p1[a] + 4 * p2[a] - p3[a]) * f * f + (3 * p1[a] - p0[a] - 3 * p2[a] + p3[a]) * f * f * f);
       const y = cr(1);
       const x = cr(0) + this.wind * 4 * clamp((GROUND - y) / 420, 0, 1) ** 2;
-      const wd = lerp(b.w0, b.w1, Math.pow(i / steps, 0.7)) * smooth(0, 0.5, k + 0.12) * (i > steps * k - 14 ? 0.6 : 1) + (b.pts.length > 4 ? 13 * Math.max(0, 1 - i / 14) ** 2 : 0);
+      const wd = lerp(b.w0, b.w1, Math.pow(i / steps, 0.7)) * smooth(0, 0.5, k + 0.12) * (i > steps * k - 14 ? 0.6 : 1);
       const half = Math.max(0.5, wd / PX / 2);
       const cx = x / PX + ox / (PX * s);
       const Y = Math.round(y / PX + oy / (PX * s));
@@ -251,7 +276,8 @@ export class Tree {
     const leaf = (l) => this.put(l.state === 'on' && l.k < 0.35 ? this.tiny[0] : l.state === 'on' && l.k < 0.7 ? this.small[0] : this.shape[l.rot], l.x, l.y, l.now);
     for (const l of this.leaves) if (l.state === 'on' && l.z < 0) leaf(l);
     this.ground(gone);
-    if (gone < 1) for (const b of this.wood) if (gone < 0.5 || b.pts.length > 4) this.limb({ ...b, t1: b.t1, t0: b.t0 + (gone ? 0 : 0) }, gone);
+    if (gone < 1) this.stem();
+    if (gone < 0.5) for (const b of this.wood) this.limb(b, gone);
     for (const l of this.litter) {
       if (gone > 0.6) break;
       if (this.t < l.t0) continue;
@@ -272,7 +298,7 @@ export class Tree {
     g.restore();
   }
   // 树下的雪和礼物
-  ground(gone) { if (gone < 0.6) ground((x, y, c) => this.put(DOT, x, y, c), this.bump = Math.max(0, (this.bump ?? 0) * 0.94 - 0.01), this.tm.snow); }
+  ground(gone) { if (gone < 0.6) ground((x, y, c) => this.put(DOT, x, y, c), this.bump = 9 * (1 - smooth(-1.4, 0.9, this.t)), this.tm.snow); }
   presents(gone) {
     if (gone > 0.6) return;
     for (const f of this.gifts) {

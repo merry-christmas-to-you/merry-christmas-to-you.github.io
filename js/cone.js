@@ -60,7 +60,7 @@ export class Cone {
     for (const p of this.plates) { p.got = front ? 0 : 1; p.need = 0; p.dye = dye(im, theme.temper, 0.5 + p.a * 0.3, (p.i + 0.5) / ROWS); }
     this.dark = rgb(0.2, Math.min(0.05, theme.temper.C * 0.6), theme.temper.h1);
     this.order = [...this.plates].sort((p, q) => p.rank - q.rank); this.built = front ? 0 : this.plates.length; this.sent = 0;
-    this.heat = 0; this.bump = 0;
+    this.bump = 0;
     this.stage = front ? 'break' : 'gift';
     this.seeds = []; this.bits = [];
     const d = im.data;
@@ -113,16 +113,17 @@ export class Cone {
     this.seeds.push({ x: p.x, y: p.y, c: p.c, vx: clamp(vx, -260, 260) * (0.3 + r() * 0.6) + (r() - 0.5) * 120, vy: clamp(vy, -260, 260) * 0.4 - 60 - r() * 90, t: 0, free: 0.16 + r() * 0.42, ph: r() * TAU });
   }
   // ---- 种
-  hold(x, y) { this.grab = this.stage === 'gift' && Math.abs(x - this.x) < 100 && y > this.y - H * PX * this.zoom - 40 && y < this.y + 50 ? { dy: this.y - y, dx: this.x - x } : null; return !!this.grab; }
+  hold(x, y) { this.grab = this.stage === 'gift' && Math.abs(x - this.x) < 100 && y > this.y - H * PX * this.zoom - 40 && y < this.y + 50 ? { dy: this.y - y, dx: this.x - x, y, far: 0 } : null; return !!this.grab; }
   // 越往下，离得越远，看起来越小
   far(y) { return lerp(1, SMALL, smooth(AIR + 10, FLOOR - 30, y)); }
   drag(x, y) {
     if (!this.grab) return;
+    this.grab.far = Math.max(this.grab.far, Math.abs(y - this.grab.y));
     const nx = clamp(x + this.grab.dx, 110, 366); this.wv += (nx - this.x) * 0.05; this.x = nx;
     this.y = clamp(y + this.grab.dy, 230, FLOOR - 26); this.zoom = this.far(this.y);
     if (this.y >= FLOOR - 40) this.plant();
   }
-  drop() { if (this.grab && this.y > 470) this.plant(); this.grab = null; }
+  drop() { if (this.grab && (this.y > 470 || this.grab.far < 8)) this.plant(); /* 只点一下也算种下 */ this.grab = null; }
   plant() { if (this.stage !== 'gift') return; this.stage = 'sink'; this.grab = null; this.s0 = { x: this.x, y: this.y, z: this.zoom }; this.k = 0; }
   poke(v) { this.wv += v; }
 
@@ -159,7 +160,7 @@ export class Cone {
       if (this.y >= DESK) { this.y = DESK; if (this.vy > 170) { this.vy *= -0.3; this.wv += 2; this.onbump?.(); } else { this.stage = 'shut'; this.onshut?.(); } }
     }
     if (this.stage === 'gift' && !this.grab) {
-      this.zoom = lerp(this.zoom, 1, 1 - Math.exp(-6 * dt)); this.x = lerp(this.x, CX, 1 - Math.exp(-6 * dt)); this.y = lerp(this.y, AIR + Math.sin(this.t * 1.7) * 7, 1 - Math.exp(-6 * dt)); }
+      this.zoom = lerp(this.zoom, 1, 1 - Math.exp(-6 * dt)); this.x = lerp(this.x, CX, 1 - Math.exp(-6 * dt)); this.y = lerp(this.y, AIR + Math.sin(this.t * 1.7) * 5 + Math.max(0, Math.sin(this.t * 2.6)) ** 4 * 22, 1 - Math.exp(-6 * dt)); }
     if (this.stage === 'sink') { // 先飞远、落到雪面，再陷进去，雪盖上来
       this.k = Math.min(1, this.k + dt / 1.5);
       const a = clamp(this.k / 0.46, 0, 1); const e = a * a * (3 - 2 * a); const b = smooth(0.5, 0.86, this.k);
@@ -168,13 +169,7 @@ export class Cone {
       this.y = lerp(this.s0.y, SNOW, e) - Math.sin(a * Math.PI) * 34 * clamp((this.s0.z - SMALL) * 1.6, 0.25, 1) + b * 32;
       this.bump = lerp(4, 9, smooth(0.6, 1, this.k));
       if (a >= 1 && !this.puffed) { this.puffed = true; for (let i = 0; i < 26; i++) this.bits.push({ x: CX + (this.r() - 0.5) * 36, y: SNOW - 2, vx: (this.r() - 0.5) * 130, vy: -40 - this.r() * 95, g: 330, life: 0.9, c: this.tm.snow }); this.onland?.(); }
-      if (this.k >= 1) { this.stage = 'grow'; }
-    }
-    if (this.stage === 'grow') { // 种下以后自己发芽：雪堆化开，冒出小芽
-      this.heat = Math.min(1, this.heat + dt / 1.5);
-      this.bump = lerp(9, 1.5, smooth(0.1, 0.9, this.heat));
-      if (this.r() < dt * 16) this.bits.push({ x: CX + (this.r() - 0.5) * 60, y: FLOOR - 20 - this.r() * 12, vx: (this.r() - 0.5) * 16, vy: -22 - this.r() * 26, g: -6, life: 1.2, c: this.r() < 0.5 ? this.pick() : [250, 251, 252] });
-      if (this.heat >= 1) { this.stage = 'born'; this.onborn?.(); }
+      if (this.k >= 1) { this.stage = 'born'; this.onborn?.(); }
     }
     for (const b of this.bits) { b.life -= dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
     this.bits = this.bits.filter((b) => b.life > 0 && b.y < FLOOR + 6);
@@ -234,12 +229,15 @@ export class Cone {
       this.cell(CXp + X, CYp + Y, [R / a * m, G / a * m, B / a * m]);
     }
   }
-  sprout() { // 雪化开，冒出一点小芽
-    const k = smooth(0.25, 1, this.heat); if (!k) return;
-    const [X, Y] = this.grid(CX + 3, this.y - H * PX * this.zoom + 3); const n = Math.round(2 + 9 * k);
-    const [, , a, b, c] = this.tm.ramp;
-    for (let i = 0; i < n; i++) this.cell(X, Y - i, a);
-    for (const d of [-1, 1]) for (let i = 1; i <= 1 + 4 * k; i++) { this.cell(X + d * i, Y - n - Math.round(i * 0.7) + 1, d < 0 ? c : b); this.cell(X + d * i, Y - n - Math.round(i * 0.7) + 2, b); if (k > 0.6 && i < 4) this.cell(X + d * i, Y - n + 5 - i, c); }
+  arrows() { // 从松果往雪地走的一串箭头，告诉对方往哪拖
+    if (this.stage !== 'gift' || this.grab) return;
+    const bw = this.buf.width; const [X] = this.grid(CX, 0);
+    for (let i = 0; i < 4; i++) {
+      const lit = 0.16 + 0.5 * Math.max(0, Math.cos(this.t * 4 - i * 0.95)) ** 2 * smooth(0.1, 0.7, this.t);
+      const [, Y] = this.grid(CX, 474 + i * 34);
+      const c = [66, 70, 78, 255 * lit];
+      for (let k = -5; k <= 5; k++) for (let h = 0; h < 2; h++) { const y = Y + 5 - Math.abs(k) + h; const x = X + k; if (x < 0 || y < 0 || x >= bw || y >= this.buf.height) continue; const n = y * bw + x; if (!this.p[n]) this.p[n] = ((c[3] | 0) << 24) | (c[2] << 16) | (c[1] << 8) | c[0]; }
+    }
   }
   draw(g, W, HH) {
     const { s, ox, oy } = this.view;
@@ -251,8 +249,8 @@ export class Cone {
       g.restore();
     }
     this.p.fill(0);
-    const snowy = ['gift', 'sink', 'grow', 'born'].includes(this.stage);
-    const under = this.stage === 'grow' || this.stage === 'born' || (this.stage === 'sink' && this.k > 0.46); // 落到雪面以后，雪在前面
+    const snowy = ['gift', 'sink', 'born'].includes(this.stage);
+    const under = this.stage === 'born' || (this.stage === 'sink' && this.k > 0.46); // 落到雪面以后，雪在前面
     if (!snowy && this.built !== undefined) { // 影子：离桌面越近越实
       const near = this.stage === 'break' || this.stage === 'close' ? 0 : clamp((this.y - BUILD) / (DESK - BUILD), 0, 1);
       g.save(); design(); g.translate(CX, DESK + 2); g.scale(1, 0.09); const q = g.createRadialGradient(0, 0, 0, 0, 0, 84); q.addColorStop(0, 'rgba(30,32,38,.36)'); q.addColorStop(1, 'rgba(30,32,38,0)'); g.fillStyle = q; g.globalAlpha = near; g.fillRect(-90, -90, 180, 180); g.restore();
@@ -263,9 +261,8 @@ export class Cone {
       const w = lerp(15, 5, smooth(1, SMALL, this.zoom)); const dark = lerp(0.95, 0.78, smooth(1, SMALL, this.zoom)); const bw = this.buf.width;
       for (let i = Math.ceil(-w); i <= w; i++) { const [X, Y] = this.grid(this.x + i * PX, SNOW + 4); const t = 1.6 * Math.sqrt(Math.max(0, 1 - (i / w) ** 2)); for (let j = Math.round(-t); j <= t; j++) { const n = (Y + j) * bw + X; const v = this.p[n]; if (v && X >= 0 && X < bw) this.p[n] = (255 << 24) | (((v >> 16) & 255) * dark << 16) | (((v >> 8) & 255) * dark << 8) | ((v & 255) * dark); } }
     }
-    this.scales(this.x, this.y);
+    this.scales(this.x, this.y); this.arrows();
     if (under) { const [, Y] = this.grid(0, FLOOR + 8); this.p.fill(0, Math.max(0, Y) * this.buf.width); snow(); }
-    if (this.stage === 'grow') this.sprout();
     for (const l of this.seeds) { // 碎片：飞近时变小，颜色融进它要变成的那片鳞片
       const [X, Y] = this.grid(l.x, l.y); const n = (l.k ?? 0) > 0.55 ? 2 : 3; const e = smooth(0.45, 1, l.k ?? 0);
       const c = l.pl ? l.c.map((v, i) => lerp(v, l.pl.dye[l.tone][i], e)) : l.c;

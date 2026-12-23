@@ -48,7 +48,8 @@ body[data-busy] #leave{display:none}
 #note:empty{opacity:0}
 body[data-mode=write] #note{top:22px}
 body[data-mode=break] #note{top:26px}
-body:is([data-mode=gift],[data-mode=tree]) #note{top:130px}
+body[data-mode=gift] #note{top:712px;font-size:21px;color:rgba(38,40,44,.86)}
+#buttons .sr{width:1px;height:1px;min-width:0;padding:0}
 body[data-mode=tree] #note{top:150px}
 
 #picks{position:absolute;left:0;right:0;top:712px;display:flex;justify-content:center;gap:10px;transition:opacity .3s}
