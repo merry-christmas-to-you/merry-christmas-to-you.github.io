@@ -1,13 +1,13 @@
-import { canvas, chars, clamp, smooth, D, CARD } from './util.js?v=e40f6d6d61';
-import { ART, SCENES, PHOTO, paint, paintPaper, themeOf, toCanvas, css } from './art.js?v=e40f6d6d61';
-import { open, pack, unpack } from './photo.js?v=e40f6d6d61';
-import { encode, decode, LIMITS, valid, size } from './link.js?v=e40f6d6d61';
-import { Cone, DESK } from './cone.js?v=e40f6d6d61';
-import { temper } from './temper.js?v=e40f6d6d61';
-import { wrap } from './gift.js?v=e40f6d6d61';
-import { LANGS, LABELS, words } from './words.js?v=e40f6d6d61';
-import { Tree } from './tree.js?v=e40f6d6d61';
-import * as sound from './sound.js?v=e40f6d6d61';
+import { canvas, chars, clamp, smooth, D, CARD } from './util.js?v=968ca41326';
+import { ART, SCENES, PHOTO, paint, paintPaper, themeOf, toCanvas, css } from './art.js?v=968ca41326';
+import { open, pack, unpack } from './photo.js?v=968ca41326';
+import { encode, decode, LIMITS, valid, size } from './link.js?v=968ca41326';
+import { Cone, DESK } from './cone.js?v=968ca41326';
+import { temper } from './temper.js?v=968ca41326';
+import { wrap } from './gift.js?v=968ca41326';
+import { LANGS, LABELS, words } from './words.js?v=968ca41326';
+import { Tree } from './tree.js?v=968ca41326';
+import * as sound from './sound.js?v=968ca41326';
 
 const $ = (id) => document.getElementById(id);
 const PREVIEW = 'preview' in document.body.dataset;
@@ -46,7 +46,7 @@ function speak(n) {
   const [a, b] = $('hello').children; a.innerText = t.hello; b.textContent = t.sub;
   F.to.placeholder = t.dear; F.body.placeholder = t.body; F.from.placeholder = t.name;
   $('rto').lastElementChild.textContent = t.comma; $('rfrom').firstElementChild.textContent = t.dash;
-  $('leave').setAttribute('aria-label', t.leave);
+  $('leave').setAttribute('aria-label', t.leave); hear();
   [...$('langs').children].forEach((c, i) => c.setAttribute('aria-pressed', i === n));
   if (mode === 'home') { note(''); starters(); }
   fitNames();
@@ -200,7 +200,8 @@ function plant() {
   tree.t = -1.5; // 先冒芽，再一路长高
   tree.onring = sound.bell;
   tree.ongrown = grown;
-  sound.wind(0.8);
+  tree.onhang = sound.hang; tree.onbox = sound.box;
+  if (!calm) sound.grow();
   cone = null;
   setMode('tree');
   note(''); buttons([]);
@@ -208,7 +209,7 @@ function plant() {
 }
 function grown() {
   if (tree.gathering != null) return;
-  sound.chime();
+  sound.shine();
   buttons([[t.open, gather, 'glow', 'letter']]);
 }
 async function copy(text) {
@@ -235,7 +236,7 @@ async function send() {
   const c = cone && wrap({ head: url.slice(0, -code.length), code, to: l.to, from: l.from, theme, seed, t, cone: cone.sprite() });
   if (!c) { share(url); return; }
   $('gift').src = c.toDataURL('image/png'); // 用图片，微信里长按才能转发、识别
-  cone = null; setMode('gifted'); sound.chime();
+  cone = null; setMode('gifted'); sound.wrapup(); setTimeout(sound.chime, 900);
   const touch = matchMedia('(pointer: coarse)').matches;
   note(touch ? t.hold : t.give);
   const save = () => { const a = document.createElement('a'); a.href = $('gift').src; a.download = 'merry-christmas.png'; a.click(); };
@@ -271,7 +272,7 @@ function gather() {
   sound.wind(1);
   tree.gather();
   tree.ongather = () => {
-    sound.chime();
+    sound.chime(); sound.tune(0.8);
     if (side !== 'front') face('front');
     $('card').hidden = false;
     setMode('read');
@@ -289,7 +290,7 @@ stage.addEventListener('pointerdown', (e) => {
   sound.wake();
   const [x, y] = at(e);
   try { stage.setPointerCapture(e.pointerId); } catch { /* 合成事件没有指针可抓 */ }
-  if (mode === 'gift' && cone?.hold(x, y)) note('');
+  if (mode === 'gift' && cone?.hold(x, y)) { note(''); sound.tick(); }
   else if (mode === 'gift' && cone?.stage === 'gift' && y > 610 && y < 720) cone.plant(); // 直接点雪地也行
   if (mode === 'cone' && cone && Math.abs(x - 238) < 90 && y > DESK - 180 && y < DESK + 20) { cone.poke(x < 238 ? 3 : -3); sound.tok(); }
   if (mode === 'tree' && tree?.grown && tree.gathering == null && Math.hypot(x - 238, y - 246) < 46) { gather(); return; }
@@ -405,6 +406,9 @@ $('file').onchange = async () => {
     if (mode === 'home') { write(true); setTimeout(() => { if (mode === 'write' && side === 'front') face('back'); }, 1500); } // 先看一眼照片，再翻到背面写信
   } catch { note(t.bad); }
 };
+// 右上角的小喇叭
+function hear() { const q = sound.quiet(); $('hush').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>${q ? '<path d="m16 9.500 5 5M21 9.500l-5 5"/>' : '<path d="M15.500 9.500a3.500 3.500 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>'}</svg>`; $('hush').setAttribute('aria-label', q ? t.loud : t.hush); $('hush').setAttribute('aria-pressed', q); }
+$('hush').onclick = () => { sound.wake(); sound.mute(!sound.quiet()); hear(); };
 // 上一步：卡片 → 松果 → 照片；信 → 照片 → 开场。写过的字都留着
 $('leave').onclick = () => {
   if (mode === 'gifted') resting();

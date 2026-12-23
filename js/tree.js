@@ -1,8 +1,8 @@
 // 圣诞树：每一帧直接往一张很小的图上写像素，再放大，所以边缘永远是干净的方块
-import { rng, clamp, lerp, smooth, canvas, TAU, D, CARD } from './util.js?v=e40f6d6d61';
-import { lum } from './art.js?v=e40f6d6d61';
-import { decorate } from './xmas.js?v=e40f6d6d61';
-import { ground } from './cone.js?v=e40f6d6d61';
+import { rng, clamp, lerp, smooth, canvas, TAU, D, CARD } from './util.js?v=968ca41326';
+import { lum } from './art.js?v=968ca41326';
+import { decorate } from './xmas.js?v=968ca41326';
+import { ground } from './cone.js?v=968ca41326';
 
 export const PX = 3; // 一个像素等于 3 个设计单位
 const GROUND = 668;
@@ -42,6 +42,12 @@ function spot(n, a, q, ph) {
   return [CX + Math.sin(a) * half, lerp(y0, y1, q) + Math.cos(a) * 9 * q - Math.abs(Math.sin(a)) * 7 * q + (tip - 0.86) * 34 * q];
 }
 
+// 树的高度：先是小芽，再不停地往上长。树干、枝条、松针都只看这个高度，所以永远接得上
+const FULL = 410;
+const TOP = 672 - FULL;
+const tall = (t) => 42 * smooth(-1.4, -0.3, t) + (FULL - 42) * smooth(-0.9, 4.5, t);
+const NODE = TIERS.map(([a, b]) => lerp(a, b, 0.5) - 4); // 每层枝条从树干哪里长出来
+
 export class Tree {
   constructor(im, theme, seed, pieces, front) {
     this.r = rng(seed + 1);
@@ -74,7 +80,7 @@ export class Tree {
       const front = Math.cos(a);
       // 每层下沿亮、上沿被上一层遮住；左边迎光
       const light = 0.1 + 0.72 * q * q - 0.2 * Math.sin(a) * q + (front < 0 ? -0.22 : 0.05) + (r() - 0.5) * 0.3;
-      this.leaves.push({ hx: x, hy: y, z: front < -0.2 ? -1 : (4 - n) + q * 0.5, q, front, light, ph: ph + (x + y) * 0.012, rot: (r() * 4) | 0, state: 'pile', k: 0 });
+      this.leaves.push({ hx: x, hy: y, z: front < -0.2 ? -1 : (4 - n) + q * 0.5, q, front, light, tier: n, ph: ph + (x + y) * 0.012, rot: (r() * 4) | 0, state: 'pile', k: 0 });
     }
     // 松针用照片的气质调出来的颜色；亮处积一点雪
     [...this.leaves].sort((a, b) => a.light - b.light).forEach((l, i) => {
@@ -84,14 +90,9 @@ export class Tree {
     });
     this.leaves.sort((a, b) => a.z - b.z);
     const from = pieces?.length ? pieces : null;
-    const order = this.leaves.map((_, i) => i).sort(() => r() - 0.5);
-    this.leaves.forEach((l, i) => {
+    this.leaves.forEach((l) => {
       if (!from) { l.state = 'on'; l.x = l.hx; l.y = l.hy; l.now = l.c; return; }
-      const p = from[order[i] % from.length];
-      l.sx = l.x = p.x; l.sy = l.y = p.y; l.now = l.sc = p.c;
-      l.t0 = 1.7 + 2.9 * (0.6 * clamp((610 - l.hy) / 350, 0, 1) + 0.4 * r()) * 1.05; // 从最下面一层往上长满
-      l.dur = 1.1 + r() * 0.8;
-      l.curl = (r() - 0.5) * 150;
+      l.state = 'grow'; l.n = l.tier; l.u = r(); l.fresh = this.tm.ramp[clamp(2 + (l.light * 3 | 0), 2, 4)]; l.turn = 3.4 + r() * 1.5; l.now = l.fresh; l.k = 0;
     });
     this.litter = Array.from({ length: LITTER }, (_, i) => {
       const gx = r() < 0.15 ? 34 + r() * 408 : 250 + (r() + r() + r() - 1.5) * 260;
@@ -100,14 +101,13 @@ export class Tree {
       return { sx: p?.x ?? gx, sy: p?.y ?? GROUND, sc: p?.c ?? c, c, x: gx, y: GROUND + (r() + r() - 0.8) * 9, rot: (r() * 4) | 0, t0: 2.5 + r() * 2.3 };
     });
     this.wood = [];
-    const push = (pts, w0, w1, t0, t1, z = 0) => this.wood.push({ pts, w0, w1, t0, t1, z });
+    const push = (n, pts, w0, w1) => this.wood.push({ n, pts, w0, w1 });
     TIERS.forEach((_, n) => {
       for (let k = 0; k < 6; k++) {
         const a = ((k + 0.5) / 6 - 0.5) * 2.9 + (r() - 0.5) * 0.2;
         const [x, y] = spot(n, a, 0.9, ph);
-        const y0 = lerp(TIERS[n][0], TIERS[n][1], 0.5) - 4;
-        const t0 = 0.9 + (672 - y0) / 190;
-        push([[CX, y0], [lerp(CX, x, 0.55), lerp(y0, y, 0.45) + 3], [x, y]], 4 + n * 1.3, 3, t0, t0 + 0.9);
+        const y0 = NODE[n];
+        push(n, [[CX, y0], [lerp(CX, x, 0.55), lerp(y0, y, 0.45) + 3], [x, y]], 4 + n * 1.3, 3);
       }
     });
     Object.assign(this, decorate(im, r, (n, a, q) => spot(n, a, q, ph), this.tm));
@@ -160,29 +160,43 @@ export class Tree {
     });
   }
 
+  // 第 n 层现在长开了多少。最上面一层就是树梢，跟着树尖一起往上走；下面几层等树尖过去了才往外伸
+  reach(n) {
+    const h = tall(this.t);
+    if (!n) return clamp((h - 26) * 0.0062, 0, 1);
+    const from = 672 - NODE[n] + 6;
+    return clamp((h - from) / (FULL - from), 0, 1) ** 0.72;
+  }
+  // 长成后在 (x, y) 的一点，现在该在哪里。嫩枝先往上翘，长长了才慢慢压下来
+  now(n, x, y, e) {
+    const dx = (x - CX) * e;
+    if (!n) return [CX + dx, 672 - tall(this.t) + (y - TOP) * Math.min(1, e * 1.7)]; // 树苗瘦长一点
+    return [CX + dx, NODE[n] + (y - NODE[n]) * e - Math.abs(dx) * 0.5 * (1 - e)];
+  }
+
   update(dt, regrow) {
-    this.t += dt;
+    const was = this.t; this.t += dt;
+    if (!this.grown) { for (const b of this.balls) if (was < b.t0 && b.t0 <= this.t) this.onhang?.(b.note); for (const f of this.gifts) if (was < f.t0 + 0.5 && f.t0 + 0.5 <= this.t) this.onbox?.(); }
     this.wind *= 1 - 1.1 * dt;
-    if (!this.grown && this.t > 7.2) { this.grown = true; this.ongrown?.(); }
+    if (!this.grown && this.t > 7.2) { this.grown = true; for (const l of this.leaves) if (l.state === 'grow') { l.state = 'on'; l.now = l.c; } this.ongrown?.(); }
     if (this.gathering != null) { this.gathering += dt; if (this.gathering > 2.9 && !this.gone) { this.gone = true; this.ongather?.(); } }
     this.quiet = (this.quiet ?? 0) + dt;
     if (this.grown && this.gathering == null && Math.random() < dt * 0.7) { const l = this.leaves[(Math.random() * COUNT) | 0]; if (l.state === 'on') { this.loose(l, 12, 0); l.solo = true; } }
     for (const b of this.balls) { b.v += (-26 * b.a + this.wind * 3) * dt; b.v *= 1 - 1.6 * dt; b.a += b.v * dt; }
+    const E = this.grown ? null : TIERS.map((_, n) => this.reach(n));
     for (const l of this.leaves) {
-      if (l.state === 'on') {
+      if (l.state === 'grow') {
+        const e = E ? E[l.n] : 1; const h = (GROUND - l.hy) / 420;
+        const [x, y] = this.now(l.n, l.hx, l.hy, e);
+        l.x = x + (Math.sin(this.t * 1.15 + l.ph) * 1.9 + this.wind * 9) * h * e; l.y = y + Math.sin(this.t * 1.6 + l.ph * 1.7) * 1.1 * h * e;
+        const want = e > 0.015 && l.u < 0.08 + 0.92 * e ** 1.4 ? 1 : 0; if (l.k < want) l.k = Math.min(1, l.k + dt * 1.8);
+        const c = smooth(0, 0.9, this.t - l.turn); l.now = c >= 1 ? l.c : l.fresh.map((v, i) => lerp(v, l.c[i], c));
+        if (e >= 1 && l.k >= 1 && c >= 1 && tall(this.t) >= FULL) { l.state = 'on'; l.now = l.c; }
+      } else if (l.state === 'on') {
         const h = (GROUND - l.hy) / 420;
         l.x = l.hx + (Math.sin(this.t * 1.15 + l.ph) * 1.9 + this.wind * 9) * h;
         l.y = l.hy + Math.sin(this.t * 1.6 + l.ph * 1.7) * 1.1 * h;
         if (l.k < 1) l.k = Math.min(1, l.k + dt * 1.6);
-      } else if (l.state === 'pile') {
-        const k = (this.t - l.t0) / l.dur;
-        if (k <= 0) continue;
-        if (k >= 1) { l.state = 'on'; l.k = 1; l.now = l.c; continue; }
-        const e = k * k * (3 - 2 * k);
-        l.x = lerp(l.sx, l.hx, e) + Math.sin(k * Math.PI) * l.curl;
-        l.y = lerp(l.sy, l.hy, e) - Math.sin(k * Math.PI) * 30;
-        l.now = e < 0.3 + ((l.t0 * 97) % 0.45) ? l.sc : l.c;
-        l.rot = (l.rot + (Math.random() < dt * 6)) & 3;
       } else if (l.state === 'fall') {
         l.vy += 120 * dt; l.vx *= 1 - 0.9 * dt; l.vy *= 1 - 1.7 * dt;
         l.x += (l.vx + Math.sin(this.t * 3 + l.ph2) * 34) * dt;
@@ -216,8 +230,7 @@ export class Tree {
   }
   // 从一根小芽一直长成树干：同一根茎，越长越高、越来越粗，从下往上变成木头
   stem() {
-    const t = this.t; const full = 410;
-    const h = 42 * smooth(-1.4, -0.3, t) + (full - 42) * smooth(-0.35, 2.7, t);
+    const t = this.t; const full = FULL; const h = tall(t);
     if (h < 3) return;
     const g = h / full; const { s, ox, oy } = this.view; const { width: bw, height: bh } = this.buf;
     const base = lerp(676 - (5.4 + this.bump) * 3 + 3, 672, smooth(0.12, 0.5, g));
@@ -233,7 +246,7 @@ export class Tree {
         dot(q, Y, c, half < 0.8 ? 1.1 : (side < -0.35 ? 1.45 : side < 0.3 ? 1.12 : 0.76) + grain);
       }
     }
-    const keep = 1 - smooth(2.1, 3.1, t); // 嫩叶一直跟着芽尖往上走，松针长满后才收起来
+    const keep = 1 - smooth(46, 84, h); // 芽尖上的两片嫩叶，被长出来的松针慢慢盖住
     for (let k = 0; k < 5 && keep > 0; k++) {
       const row = rows - k * 9 - 1; if (k && row < 9) break;
       const len = Math.round((k ? 6 * smooth(9, 26, row) * (1 - k * 0.08) : 1 + 4 * smooth(-1.1, -0.3, t) + 2 * smooth(0.2, 1, t)) * keep); const [cx, Y] = at(row); const X = Math.round(cx - 0.5);
@@ -241,23 +254,24 @@ export class Tree {
     }
   }
   limb(b, fade) {
-    const k = clamp((this.t - b.t0) / (b.t1 - b.t0), 0, 1);
-    if (!k || fade >= 1) return;
+    const e = this.grown ? 1 : this.reach(b.n);
+    if (e < 0.04 || fade >= 1) return;
+    const k = 1; const P = this.grown ? b.pts : b.pts.map(([x, y]) => this.now(b.n, x, y, e));
     const { width: w, height: h } = this.buf;
     const { s, ox, oy } = this.view;
-    const total = b.pts.length - 1;
-    const steps = Math.ceil(b.pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - b.pts[i][0], p[1] - b.pts[i][1]), 0) / 1.6);
-    const W = this.theme.wood.map((v, q) => lerp(this.tm.ramp[2][q], v, smooth(0.2, 1, (this.t - b.t0) / 1.6))); // 新枝也是先嫩后老
+    const total = P.length - 1;
+    const steps = Math.ceil(P.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - P[i][0], p[1] - P[i][1]), 0) / 1.6);
+    const W = this.theme.wood.map((v, q) => lerp(this.tm.ramp[2][q], v, smooth(0.15, 0.6, e))); // 新枝也是先嫩后老
     for (let i = 0; i <= steps * k; i++) {
       const u = (i / steps) * total;
       const n = Math.min(total - 1, u | 0);
       const f = u - n;
       // 过三点取平滑的曲线
-      const [p0, p1, p2, p3] = [b.pts[Math.max(0, n - 1)], b.pts[n], b.pts[n + 1], b.pts[Math.min(total, n + 2)]];
+      const [p0, p1, p2, p3] = [P[Math.max(0, n - 1)], P[n], P[n + 1], P[Math.min(total, n + 2)]];
       const cr = (a) => 0.5 * (2 * p1[a] + (p2[a] - p0[a]) * f + (2 * p0[a] - 5 * p1[a] + 4 * p2[a] - p3[a]) * f * f + (3 * p1[a] - p0[a] - 3 * p2[a] + p3[a]) * f * f * f);
       const y = cr(1);
       const x = cr(0) + this.wind * 4 * clamp((GROUND - y) / 420, 0, 1) ** 2;
-      const wd = lerp(b.w0, b.w1, Math.pow(i / steps, 0.7)) * smooth(0, 0.5, k + 0.12) * (i > steps * k - 14 ? 0.6 : 1);
+      const wd = lerp(b.w0, b.w1, Math.pow(i / steps, 0.7)) * (0.35 + 0.65 * e) * (i > steps - 14 ? 0.6 : 1);
       const half = Math.max(0.5, wd / PX / 2);
       const cx = x / PX + ox / (PX * s);
       const Y = Math.round(y / PX + oy / (PX * s));
@@ -273,8 +287,9 @@ export class Tree {
   draw(g, W, H, alpha = 1) {
     this.p.fill(0);
     const gone = this.gathering != null ? smooth(0.2, 1.4, this.gathering) : 0;
-    const leaf = (l) => this.put(l.state === 'on' && l.k < 0.35 ? this.tiny[0] : l.state === 'on' && l.k < 0.7 ? this.small[0] : this.shape[l.rot], l.x, l.y, l.now);
-    for (const l of this.leaves) if (l.state === 'on' && l.z < 0) leaf(l);
+    const still = (l) => l.state === 'on' || (l.state === 'grow' && l.k > 0);
+    const leaf = (l) => this.put(still(l) && l.k < 0.35 ? this.tiny[0] : still(l) && l.k < 0.7 ? this.small[0] : this.shape[l.rot], l.x, l.y, l.now);
+    for (const l of this.leaves) if (still(l) && l.z < 0) leaf(l);
     this.ground(gone);
     if (gone < 1) this.stem();
     if (gone < 0.5) for (const b of this.wood) this.limb(b, gone);
@@ -284,10 +299,10 @@ export class Tree {
       const k = smooth(0, 1.2, this.t - l.t0);
       this.put(this.shape[l.rot], lerp(l.sx, l.x, k), lerp(l.sy, l.y, k), k > 0.5 ? l.c : l.sc);
     }
-    for (const l of this.leaves) if (l.state === 'on' && l.z >= 0) leaf(l);
+    for (const l of this.leaves) if (still(l) && l.z >= 0) leaf(l);
     this.trim(gone);
     this.presents(gone);
-    for (const l of this.leaves) if (l.state !== 'on' && !(l.state === 'pile' && this.t < l.t0)) leaf(l);
+    for (const l of this.leaves) if (l.state !== 'on' && l.state !== 'grow') leaf(l);
     this.bg.putImageData(this.im, 0, 0);
     const u = PX * this.view.s;
     g.save();

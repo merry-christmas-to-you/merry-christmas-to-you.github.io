@@ -28,7 +28,7 @@ body[data-mode=write] #card,body[data-mode=read] #card{pointer-events:auto}
 
 #buttons{position:absolute;left:0;right:0;top:617px;display:flex;justify-content:center;gap:10px}
 body:is([data-mode=home],[data-mode=cone],[data-mode=gift],[data-mode=tree]) #buttons{top:725px}
-#buttons button,#leave,#picks button{pointer-events:auto}
+#buttons button,#leave,#hush,#picks button{pointer-events:auto}
 #buttons button{height:44px;min-width:44px;border-radius:22px;padding:0 22px;font-size:18px;background:rgba(255,255,255,.76);box-shadow:0 1px 4px rgba(30,32,38,.08);transition:transform .15s,background .2s}
 #buttons .main{background:rgba(38,40,44,.84);color:rgba(255,255,255,.94)}
 #buttons .icon{padding:0;width:44px;display:grid;place-items:center}
@@ -44,6 +44,8 @@ body[data-mode=gifted] #buttons{top:630px}
 body[data-mode=gifted] #note{top:593px}
 #leave{position:absolute;left:12px;top:12px;width:44px;height:44px;display:none;place-items:center}
 body:is([data-mode=write],[data-mode=break],[data-mode=cone],[data-mode=gifted]) #leave{display:grid}
+#hush{position:absolute;right:10px;top:10px;width:44px;height:44px;display:grid;place-items:center;color:rgba(38,40,44,.5)}
+#hush svg{width:20px;height:20px}
 body[data-busy] #leave{display:none}
 #note{position:absolute;left:20px;right:20px;top:784px;text-align:center;font-size:18px;line-height:24px;color:rgba(38,40,44,.66);transition:opacity .4s}
 #note:empty{opacity:0}

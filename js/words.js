@@ -34,6 +34,8 @@ const T = {
   dash: ['— ', '——', '——'],
   name: ['Your name', '你的名字', '你的名字'],
   leave: ['Back', '返回', '返回'],
+  hush: ['Mute', '静音', '靜音'],
+  loud: ['Turn sound on', '打开声音', '打開聲音'],
   cardTo: ['To *', '给 *', '給 *'],
   cardNo: ['A letter for you', '给你的一封信', '給你的一封信'],
   cardFrom: ['From * · Hold to open', '* 寄来的 · 长按打开', '* 寄來的 · 長按打開'],

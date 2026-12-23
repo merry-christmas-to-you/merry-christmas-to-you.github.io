@@ -1,5 +1,5 @@
 // 很小的图片压缩：8×8 余弦变换 + 自适应算术编码，没有文件头。一张照片八九百字节，装得进二维码
-import { clamp } from './util.js?v=e40f6d6d61';
+import { clamp } from './util.js?v=968ca41326';
 
 export const SIZE = { w: 144, h: 192 };
 const OLD = { w: 96, h: 128 }; // 第一版卡片里的照片，仍然要打得开
