@@ -5,12 +5,11 @@ const raw = {}; const buf = {};
 let ac = null; let out = null; let song = null; let mood = 1; let hush = false;
 try { hush = localStorage.getItem('hush') === '1'; } catch { /* 记不住就算了 */ }
 
-// 先等画面出来，再悄悄取声音
-const fetched = new Promise((r) => setTimeout(r, 900)).then(async () => {
-  for (const n of NAMES) raw[n] = fetch(`snd/${n}.m4a`).then((q) => (q.ok ? q.arrayBuffer() : Promise.reject(new Error(n)))).catch(() => null);
-});
+// 程序到了就取音效；音乐最大，等音效都到了再取，不跟它们抢
+const take = (n) => fetch(`snd/${n}.m4a`).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null);
+for (const n of NAMES) if (n !== 'music') raw[n] = take(n);
+raw.music = Promise.all(Object.values(raw)).then(() => take('music'));
 async function load(n) {
-  await fetched;
   const b = await raw[n]; if (!b) return;
   const a = await new Promise((ok, no) => { ac.decodeAudioData(b, ok, no); }).catch(() => null); if (!a) return;
   const d = a.getChannelData(0); let i = 0; while (i < 6000 && Math.abs(d[i]) < 0.004) i++;

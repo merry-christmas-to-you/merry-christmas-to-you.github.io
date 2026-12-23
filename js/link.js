@@ -1,7 +1,7 @@
 // 信 ⇄ 链接。内容放在 # 后面，不随请求发给服务器；这是编码，不是加密。
-import { chars } from './util.js?v=968ca41326';
-import { PHOTO } from './art.js?v=968ca41326';
-import { MAX_BYTES } from './photo.js?v=968ca41326';
+import { chars } from './util.js?v=c4206950c3';
+import { PHOTO } from './art.js?v=c4206950c3';
+import { MAX_BYTES } from './photo.js?v=c4206950c3';
 
 export const LIMITS = { body: 150, name: 10 };
 // 英文字母窄一半，两个算一个字

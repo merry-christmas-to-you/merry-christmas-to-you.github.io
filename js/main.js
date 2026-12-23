@@ -1,13 +1,13 @@
-import { canvas, chars, clamp, smooth, D, CARD } from './util.js?v=968ca41326';
-import { ART, SCENES, PHOTO, paint, paintPaper, themeOf, toCanvas, css } from './art.js?v=968ca41326';
-import { open, pack, unpack } from './photo.js?v=968ca41326';
-import { encode, decode, LIMITS, valid, size } from './link.js?v=968ca41326';
-import { Cone, DESK } from './cone.js?v=968ca41326';
-import { temper } from './temper.js?v=968ca41326';
-import { wrap } from './gift.js?v=968ca41326';
-import { LANGS, LABELS, words } from './words.js?v=968ca41326';
-import { Tree } from './tree.js?v=968ca41326';
-import * as sound from './sound.js?v=968ca41326';
+import { canvas, chars, clamp, smooth, D, CARD } from './util.js?v=c4206950c3';
+import { ART, SCENES, PHOTO, paint, paintPaper, themeOf, toCanvas, css } from './art.js?v=c4206950c3';
+import { open, pack, unpack } from './photo.js?v=c4206950c3';
+import { encode, decode, LIMITS, valid, size } from './link.js?v=c4206950c3';
+import { Cone, DESK } from './cone.js?v=c4206950c3';
+import { temper } from './temper.js?v=c4206950c3';
+import { wrap } from './gift.js?v=c4206950c3';
+import { LANGS, LABELS, words } from './words.js?v=c4206950c3';
+import { Tree } from './tree.js?v=c4206950c3';
+import * as sound from './sound.js?v=c4206950c3';
 
 const $ = (id) => document.getElementById(id);
 const PREVIEW = 'preview' in document.body.dataset;
@@ -443,4 +443,6 @@ choose(4);
 face('front');
 if (!PREVIEW && location.hash.length > 1) receive(location.hash); else if (PREVIEW) write(); else welcome();
 requestAnimationFrame(frame);
-document.fonts.load('18px "Fusion Pixel"', '信').then(fitNames, () => {}); // 字体到了再量一次名字的宽度
+// 其余的字拆成了小块，写到哪些字才去取哪些
+document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'fonts/fonts.css' }));
+document.fonts.addEventListener?.('loadingdone', fitNames); // 字体到了再量一次名字的宽度

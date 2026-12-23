@@ -1,7 +1,7 @@
 // 寄出去的那张卡：圣诞包装纸、缎带、松果，中间是能打开信的二维码
-import { rng, canvas, clamp, lerp } from './util.js?v=968ca41326';
-import { css } from './art.js?v=968ca41326';
-import { qr } from './qr.js?v=968ca41326';
+import { rng, canvas, clamp, lerp } from './util.js?v=c4206950c3';
+import { css } from './art.js?v=c4206950c3';
+import { qr } from './qr.js?v=c4206950c3';
 
 const U = 6; const W = 180; const H = 286; // 一格 6 像素，成图 1080 × 1716
 const RED = ['#7d1420', '#a81e28', '#cc2f33', '#e4574d', '#f38b78'];

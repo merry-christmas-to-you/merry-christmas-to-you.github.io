@@ -1,8 +1,8 @@
 // 圣诞树：每一帧直接往一张很小的图上写像素，再放大，所以边缘永远是干净的方块
-import { rng, clamp, lerp, smooth, canvas, TAU, D, CARD } from './util.js?v=968ca41326';
-import { lum } from './art.js?v=968ca41326';
-import { decorate } from './xmas.js?v=968ca41326';
-import { ground } from './cone.js?v=968ca41326';
+import { rng, clamp, lerp, smooth, canvas, TAU, D, CARD } from './util.js?v=c4206950c3';
+import { lum } from './art.js?v=c4206950c3';
+import { decorate } from './xmas.js?v=c4206950c3';
+import { ground } from './cone.js?v=c4206950c3';
 
 export const PX = 3; // 一个像素等于 3 个设计单位
 const GROUND = 668;
@@ -112,7 +112,7 @@ export class Tree {
     });
     Object.assign(this, decorate(im, r, (n, a, q) => spot(n, a, q, ph), this.tm));
   }
-  skip() { this.t = 9; for (const l of this.leaves) if (l.state !== 'on') { l.state = 'on'; l.x = l.hx; l.y = l.hy; l.now = l.c; } this.grown = true; }
+  skip() { this.t = 9; for (const l of this.leaves) { l.k = 1; if (l.state !== 'on') { l.state = 'on'; l.x = l.hx; l.y = l.hy; l.now = l.c; } } this.grown = true; }
 
   size(w, h, s, ox, oy) {
     this.view = { s, ox, oy };
