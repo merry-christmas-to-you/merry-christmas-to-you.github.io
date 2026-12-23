@@ -56,6 +56,9 @@ body[data-mode=tree] #note{top:150px}
 #hello{position:absolute;left:0;right:0;top:56px;text-align:center;font-size:18px;line-height:24px;color:rgba(38,40,44,.66);display:none}
 #hello p:first-child{font-size:36px;line-height:44px;margin-bottom:10px;color:rgba(38,40,44,.88)}
 body[data-mode=home] #hello{display:block}
+#by{position:absolute;left:0;right:0;top:803px;text-align:center;font-size:12px;line-height:16px;letter-spacing:.5px;color:rgba(38,40,44,.5);display:none}
+body:is([data-mode=home],[data-mode=read]) #by{display:block}
+body[data-mode=home] #note{top:775px}
 #picks{position:absolute;left:0;right:0;top:712px;display:flex;justify-content:center;gap:10px;transition:opacity .3s}
 #picks button{width:45px;height:52px;border-radius:7px;overflow:hidden;box-shadow:0 1px 3px rgba(30,32,38,.2);background:rgba(255,255,255,.8)}
 #picks button[aria-pressed=true]{outline:2px solid rgba(38,40,44,.72);outline-offset:3px}
