@@ -1,0 +1,402 @@
+import { canvas, chars, clamp, smooth, D, CARD } from './util.js';
+import { ART, SCENES, PHOTO, paint, paintPaper, themeOf, toCanvas, css } from './art.js';
+import { open, pack, unpack } from './photo.js';
+import { encode, decode, LIMITS, valid } from './link.js';
+import { Cone, DESK } from './cone.js';
+import { temper } from './temper.js';
+import { wrap } from './gift.js';
+import { Tree } from './tree.js';
+import * as sound from './sound.js';
+
+const $ = (id) => document.getElementById(id);
+const PREVIEW = 'preview' in document.body.dataset;
+const home = () => { if (!PREVIEW) history.replaceState(null, '', location.pathname); };
+const stage = $('stage');
+const g = stage.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const F = { to: $('to'), body: $('body'), from: $('from') };
+const ICON = {
+  flip: '<svg viewBox="0 0 24 24"><path d="M12 4H6.5A2.5 2.5 0 0 0 4 6.500v11A2.500 2.500 0 0 0 6.500 20H12z"/><path d="M12 4h5.500A2.500 2.500 0 0 1 20 6.500v11a2.500 2.500 0 0 1-2.500 2.500H12" stroke-dasharray="3 2.600"/></svg>',
+  again: '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.200-5.100L19 9M19 4.500V9h-4.500"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></svg>',
+  letter: '<svg viewBox="0 0 24 24"><path d="M3.5 6h17v12.500h-17zM3.500 6.500 12 13l8.500-6.500"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>',
+};
+
+let W = 0; let H = 0; let S = 1; let OX = 0; let OY = 0; let DPR = 1; let backdrop = null;
+let mode = 'write';
+let side = 'front';
+let turns = 0;
+let scene = 4;
+let im = null; // 当前这张画
+let theme = null;
+let mine = null; // 自己的照片 { bytes, im }
+let seed = (Math.random() * 65536) | 0;
+let cone = null;
+let trial = false; // 寄信人先种一颗看看
+let tree = null;
+let cache = [];
+
+function layout() {
+  W = innerWidth; H = innerHeight;
+  DPR = Math.min(2, devicePixelRatio || 1);
+  S = Math.min(W / D.w, H / D.h);
+  OX = (W - D.w * S) / 2; OY = (H - D.h * S) / 2;
+  stage.width = W * DPR; stage.height = H * DPR;
+  $('world').style.transform = `translate(${OX}px,${OY}px) scale(${S})`;
+  backdrop = canvas(W / 2, H / 2);
+  const b = backdrop.getContext('2d');
+  const q = b.createRadialGradient(W / 4, H * 0.27, 0, W / 4, H * 0.27, Math.hypot(W, H) * 0.34);
+  q.addColorStop(0, '#eceef0'); q.addColorStop(0.55, '#e3e5e6'); q.addColorStop(1, '#dcdee0');
+  b.fillStyle = q; b.fillRect(0, 0, W / 2, H / 2);
+  const t = b.createLinearGradient(0, 0, 0, H * 0.24);
+  t.addColorStop(0, 'rgba(196,197,199,.85)'); t.addColorStop(1, 'rgba(214,216,218,0)');
+  b.fillStyle = t; b.fillRect(0, 0, W / 2, H / 2);
+  tree?.size(W, H, S, OX, OY); cone?.size(W, H, S, OX, OY);
+}
+
+const note = (s) => { $('note').textContent = s; };
+function setMode(m) { mode = m; $('gift').hidden = m !== 'gifted'; document.body.dataset.mode = m; delete document.body.dataset.busy; $('link').classList.remove('show'); }
+function buttons(list) {
+  $('buttons').replaceChildren(...list.map(([label, fn, kind, icon]) => {
+    const b = document.createElement('button');
+    if (icon) { b.innerHTML = ICON[icon]; b.className = `icon ${kind ?? ''}`; b.setAttribute('aria-label', label); } else { b.textContent = label; b.className = kind ?? ''; }
+    b.onclick = () => { sound.wake(); fn(); };
+    return b;
+  }));
+}
+
+const ruler = canvas(1, 1).getContext('2d');
+function fitNames() {
+  ruler.font = `18px ${getComputedStyle(F.to).fontFamily}`;
+  for (const k of ['to', 'from']) F[k].style.width = `${Math.min(k === 'to' ? 280 : 186, Math.ceil(ruler.measureText(F[k].value || F[k].placeholder).width) + 1)}px`;
+}
+
+function drawFront(c) {
+  const k = c.width / CARD.w;
+  const q = c.getContext('2d');
+  q.fillStyle = '#fbfaf8'; q.fillRect(0, 0, c.width, c.height);
+  q.imageSmoothingEnabled = false;
+  q.drawImage(toCanvas(im), CARD.border * k, CARD.border * k, c.width - CARD.border * 2 * k, c.height - CARD.border * 2 * k);
+  return c;
+}
+function dress() {
+  theme = { ...themeOf(scene, im), temper: temper(im) };
+  drawFront($('front'));
+  $('paper').getContext('2d').putImageData(paintPaper(theme), 0, 0);
+  $('back').style.setProperty('--pen', css(theme.ink));
+}
+function choose(n) {
+  scene = n;
+  im = n === PHOTO ? mine.im : (cache[n] ??= paint(n));
+  dress();
+  [...$('picks').children].forEach((b, i) => b.setAttribute('aria-pressed', i === n));
+}
+
+function face(to) {
+  if (side !== to) { turns += 180; side = to; sound.flip(); }
+  document.body.dataset.side = side;
+  $('turn').style.setProperty('--ry', `${turns}deg`);
+  const back = side === 'back';
+  $('back').inert = !back;
+}
+
+function write(keep) {
+  setMode('write');
+  cone = tree = null; trial = false;
+  if (!keep) { home(); F.to.value = F.body.value = F.from.value = ''; seed = (Math.random() * 65536) | 0; }
+  for (const k in F) F[k].readOnly = false;
+  $('card').hidden = false; $('card').classList.remove('small');
+  note(''); fitNames();
+  buttons([['翻面', () => face(side === 'front' ? 'back' : 'front'), '', 'flip'], ['撕碎它', tearUp, 'main']]);
+}
+
+const letter = () => ({ to: F.to.value.trim(), body: F.body.value.trimEnd(), from: F.from.value.trim() });
+function tearUp() {
+  if (!valid(letter())) { face('back'); note('先在背面写一句话，再撕碎它'); F.body.focus({ preventScroll: true }); return; }
+  document.activeElement?.blur();
+  face('front');
+  setMode('break');
+  buttons([]); note('');
+  $('card').classList.add('small');
+  cone = new Cone(im, theme, seed, drawFront(canvas(824, 1074)));
+  cone.size(W, H, S, OX, OY);
+  cone.wait = calm ? 0.05 : 0.86;
+  cone.onseed = sound.tick;
+  cone.onclose = () => sound.creak();
+  cone.onbump = sound.tok;
+  cone.onshut = sealed;
+}
+function handoff() {
+  $('card').hidden = true;
+  if (!cone.touched) note('划一划，把它撕碎');
+}
+function sealed() {
+  sound.tok();
+  setMode('cone');
+  note('');
+  const list = [['寄出', send, 'main']];
+  if (!PREVIEW) list.push(['种下看看', () => { trial = true; gift(); }]);
+  buttons([...list, ['再写一封', () => { face('front'); write(); }, '', 'again']]);
+}
+function resting() { // 封好的松果，放在桌上
+  cone = new Cone(im, theme, seed, null);
+  cone.stage = 'shut'; cone.y = DESK;
+  cone.size(W, H, S, OX, OY);
+  tree = null; trial = false;
+  $('card').hidden = true; $('card').classList.remove('small');
+  side = 'front'; face('front');
+  for (const k in F) F[k].readOnly = false;
+  sealed();
+}
+
+// 收信人：种下，看它长成树
+function gift() {
+  $('card').hidden = true; $('card').classList.remove('small');
+  side = 'front'; turns = 0; face('front');
+  for (const k in F) F[k].readOnly = true;
+  tree = null;
+  cone = new Cone(im, theme, seed, null);
+  cone.size(W, H, S, OX, OY);
+  cone.onland = () => { sound.thud(); buttons([]); };
+  cone.onborn = plant;
+  setMode('gift');
+  direct();
+  note(''); hint = 2; // 对方自己会动手就不出声，停住了才提示一句
+}
+const direct = () => buttons([['直接看信', () => { if (!tree) { plant(); tree.skip(); } gather(); }]]);
+function plant() {
+  const pieces = Array.from({ length: 420 }, () => ({ x: 238 + (Math.random() + Math.random() - 1) * 110, y: 644 + Math.random() * 18, c: cone.pick() }));
+  tree = new Tree(im, theme, seed, pieces, drawFront(canvas(412, 537)));
+  tree.size(W, H, S, OX, OY);
+  tree.t = 0.86; tree.bump = 1.5;
+  tree.onring = sound.bell;
+  tree.ongrown = grown;
+  sound.wind(0.8);
+  if (cone.stage !== 'born') cone = null; // 小松果留在根上，等树干长粗把它盖住
+  setMode('tree');
+  note(''); buttons([]);
+  if (calm) { tree.skip(); grown(); }
+}
+function grown() {
+  if (tree.gathering != null) return;
+  sound.chime();
+  buttons([['打开信', gather, 'glow', 'letter']]);
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* 微信里有时不给用，换老办法 */ }
+  const t = document.createElement('textarea');
+  t.value = text; t.readOnly = true; t.className = 'sr';
+  document.body.append(t); t.select(); t.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* 交给手动复制 */ }
+  t.remove();
+  return ok;
+}
+async function send() {
+  if (PREVIEW) { // 体验页没有能带信的链接：直接换到收信人的视角
+    const l = { to: F.to.value.trim(), body: F.body.value.trimEnd(), from: F.from.value.trim(), scene, seed, photo: scene === PHOTO ? mine.bytes : null };
+    buttons([]); note('');
+    setTimeout(() => receive(`#${encode(l)}`), 500);
+    return;
+  }
+  const url = `${location.origin}${location.pathname}#${encode({ to: F.to.value.trim(), body: F.body.value.trimEnd(), from: F.from.value.trim(), scene, seed, photo: scene === PHOTO ? mine.bytes : null })}`;
+  history.replaceState(null, '', url); // 从微信右上角转发时，带出去的也是这封信
+  const code = url.slice(url.indexOf('#') + 1); const l = letter();
+  await Promise.race([document.fonts.load('96px "Fusion Pixel"', `Merry Christmas给寄来的长按打开${l.to}${l.from}`), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
+  const c = cone && wrap({ head: url.slice(0, -code.length), code, to: l.to, from: l.from, theme, seed, cone: cone.sprite() });
+  if (!c) { share(url); return; }
+  $('gift').src = c.toDataURL('image/png'); // 用图片，微信里长按才能转发、识别
+  cone = null; setMode('gifted'); sound.chime();
+  const touch = matchMedia('(pointer: coarse)').matches;
+  note(touch ? '长按图片，发给 TA' : '把这张图发给 TA');
+  const save = () => { const a = document.createElement('a'); a.href = $('gift').src; a.download = 'merry-christmas.png'; a.click(); };
+  buttons([...(touch ? [] : [['保存图片', save, 'main']]), ['复制链接', () => share(url), '', 'link'], ['再写一封', () => { face('front'); write(); }, '', 'again']]);
+}
+async function share(url) {
+  if (await copy(url)) note('链接已复制');
+  else {
+    $('link').value = url; $('link').classList.add('show'); $('link').select();
+    note('复制下面这条链接，发给 TA');
+  }
+}
+
+async function receive(hash) {
+  const o = decode(hash);
+  const pic = o?.photo ? await unpack(o.photo) : null;
+  if (!o || (o.photo && !pic)) {
+    home();
+    write(); note('这封信没有送到，链接可能不完整');
+    return;
+  }
+  for (const k in F) F[k].value = o[k];
+  fitNames();
+  if (o.photo) mine = { bytes: o.photo, im: pic };
+  seed = o.seed;
+  choose(o.scene);
+  gift();
+}
+let hint = 0;
+function gather() {
+  if (tree.gathering != null) return;
+  note(''); buttons([]); cone = null; hint = 0;
+  sound.wind(1);
+  tree.gather();
+  tree.ongather = () => {
+    sound.chime();
+    if (side !== 'front') face('front');
+    $('card').hidden = false;
+    setMode('read');
+    setTimeout(() => {
+      face('back');
+      buttons([['翻面', () => face(side === 'front' ? 'back' : 'front'), '', 'flip'], trial ? ['回去寄出', resting, 'main'] : ['回一封', () => { home(); const to = F.from.value; face('front'); write(); F.to.value = to; fitNames(); mine = null; choose(4); picks(); }, 'main']]);
+    }, calm ? 50 : 1100);
+  };
+}
+
+// 手势
+let last = null;
+const at = (e) => [(e.clientX - OX) / S, (e.clientY - OY) / S];
+stage.addEventListener('pointerdown', (e) => {
+  sound.wake();
+  const [x, y] = at(e);
+  try { stage.setPointerCapture(e.pointerId); } catch { /* 合成事件没有指针可抓 */ }
+  if (mode === 'gift' && cone?.hold(x, y)) note('');
+  if (mode === 'cone' && cone && Math.abs(x - 238) < 90 && y > DESK - 180 && y < DESK + 20) { cone.poke(x < 238 ? 3 : -3); sound.tok(); }
+  if (mode === 'tree' && tree?.grown && tree.gathering == null && Math.hypot(x - 238, y - 246) < 46) { gather(); return; }
+  last = { x, y, t: e.timeStamp };
+});
+stage.addEventListener('pointermove', (e) => {
+  const list = e.getCoalescedEvents?.() ?? [];
+  for (const v of list.length ? list : [e]) {
+    const [x, y] = at(v);
+    if (mode === 'gift') cone?.drag(x, y);
+    else if (last && mode === 'break' && cone) {
+      const n = cone.tear(last.x, last.y, x, y);
+      if (n) { note(''); document.body.dataset.busy = 1; sound.rip(clamp(n / 14, 0.2, 1)); }
+    } else if (tree && last && mode === 'tree') {
+      const dt = Math.max(4, v.timeStamp - last.t) / 1000;
+      const n = tree.blow(x, y, (x - last.x) / dt, (y - last.y) / dt);
+      if (n > 6 && performance.now() - puff > 260) { puff = performance.now(); sound.wind(clamp(n / 60, 0.1, 1)); }
+    }
+    last = last && { x, y, t: v.timeStamp };
+  }
+});
+let puff = 0;
+const up = () => { if (cone) cone.drop(); last = null; };
+stage.addEventListener('pointerup', up);
+stage.addEventListener('pointercancel', up);
+stage.addEventListener('pointerleave', () => { last = null; });
+
+// 卡片随鼠标轻轻偏一点
+addEventListener('pointermove', (e) => {
+  if (calm || e.pointerType !== 'mouse' || $('card').hidden) return;
+  const k = side === 'back' ? 0.35 : 1;
+  $('turn').style.setProperty('--ry', `${turns + clamp((e.clientX - W / 2) / W, -0.5, 0.5) * 9 * k * (mode === 'break' ? 0 : 1)}deg`);
+  $('turn').style.setProperty('--rx', `${-clamp((e.clientY - H / 2) / H, -0.5, 0.5) * 5 * k * (mode === 'break' ? 0 : 1) * (side === 'back' ? -1 : 1)}deg`);
+});
+
+let then = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - then) / 1000 || 0.016);
+  const real = then ? (now - then) / 1000 : 0;
+  then = now;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.imageSmoothingEnabled = true;
+  g.drawImage(backdrop, 0, 0, stage.width, stage.height);
+  const design = () => g.setTransform(S * DPR, 0, 0, S * DPR, OX * DPR, OY * DPR);
+  if (cone) {
+    if (cone.wait > 0) { cone.wait -= real; if (cone.wait <= 0) handoff(); }
+    cone.update(dt * (calm && mode === 'break' ? 2 : 1));
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (cone) cone.draw(g, W, H);
+    if (cone && tree && tree.t > 2.1) cone = null;
+    if (cone?.crumble && mode === 'break' && Math.random() < 0.3) sound.rip(0.15);
+  }
+  if (tree) {
+    tree.update(dt, mode === 'tree');
+    if (!(mode === 'read' && (tree.after = (tree.after ?? 0) + dt) > 0.5)) {
+      design();
+      if (tree.t > 1.2 && tree.gathering == null) {
+        g.save(); g.translate(240, 672); g.scale(1, 0.07);
+        const a = smooth(1.2, 4, tree.t) * 0.16;
+        const q = g.createRadialGradient(0, 0, 0, 0, 0, 190); q.addColorStop(0, `rgba(30,32,38,${a})`); q.addColorStop(1, 'rgba(30,32,38,0)');
+        g.fillStyle = q; g.fillRect(-190, -190, 380, 380); g.restore();
+      }
+      g.setTransform(DPR, 0, 0, DPR, 0, 0);
+      tree.draw(g, W, H, 1);
+    }
+  }
+  if (hint > 0 && (hint -= dt) <= 0) {
+    if (mode === 'gift' && cone?.stage === 'gift' && !cone.grab) note('把它按进雪里');
+  }
+}
+
+// 限制字数和行数：写满就不再接着写
+let before = '';
+let composing = false;
+const check = () => {
+  if (composing) return;
+  const b = F.body;
+  const over = () => chars(b.value).length > LIMITS.body || b.scrollHeight > b.clientHeight + 2;
+  if (over()) {
+    const p = Math.max(0, b.selectionStart - (b.value.length - before.length));
+    if (b.value.length > before.length) { b.value = before; b.setSelectionRange(p, p); }
+    while (over()) b.value = chars(b.value).slice(0, -1).join('');
+    before = b.value;
+    note(`写满了，最多 ${LIMITS.body} 个字、九行`);
+  } else { before = b.value; note(''); }
+  for (const k of ['to', 'from']) { const c = chars(F[k].value); if (c.length > LIMITS.name) F[k].value = c.slice(0, LIMITS.name).join(''); }
+  fitNames();
+};
+for (const k in F) {
+  F[k].addEventListener('compositionstart', () => { composing = true; });
+  F[k].addEventListener('compositionend', () => { composing = false; check(); });
+  F[k].addEventListener('input', check);
+}
+
+function picks() {
+  const list = SCENES.map((s, n) => {
+    const b = document.createElement('button');
+    b.append(toCanvas(cache[n] ??= paint(n)));
+    b.setAttribute('aria-label', s.name);
+    b.onclick = () => { sound.wake(); choose(n); };
+    return b;
+  });
+  const add = document.createElement('button');
+  add.setAttribute('aria-label', '放一张自己的照片');
+  if (mine) add.append(toCanvas(mine.im)); else add.innerHTML = ICON.plus;
+  add.onclick = () => (mine && scene !== PHOTO ? choose(PHOTO) : $('file').click());
+  $('picks').replaceChildren(...list, add);
+  [...$('picks').children].forEach((b, i) => b.setAttribute('aria-pressed', i === scene));
+}
+$('file').onchange = async () => {
+  const f = $('file').files[0];
+  $('file').value = '';
+  if (!f) return;
+  try { mine = await pack(await open(f)); scene = PHOTO; picks(); choose(PHOTO); note(''); } catch { note('这张照片打不开，换一张试试'); }
+};
+$('leave').onclick = () => (mode === 'gifted' ? resting() : write(true));
+// 键盘弹出来会把窗口压矮，这时不重排，不然信纸会缩成一小块
+const typing = () => Object.values(F).includes(document.activeElement);
+addEventListener('resize', () => { if (!(typing() && innerWidth === W)) layout(); });
+for (const k in F) F[k].addEventListener('blur', () => setTimeout(() => { if (typing()) return; scrollTo(0, 0); if (innerHeight !== H || innerWidth !== W) layout(); }, 120));
+for (const k of ['contextmenu', 'selectstart']) document.addEventListener(k, (e) => { if (!e.target.closest?.('input,textarea,#gift')) e.preventDefault(); }); // 微信里长按不弹选中，只有卡片可以长按
+document.addEventListener('touchmove', (e) => { if (!e.target.closest?.('input,textarea')) e.preventDefault(); }, { passive: false }); // 不让微信把整页拖下来
+// 微信里调过字号的人，信纸也不会撑破
+const steady = () => {
+  const w = window.WeixinJSBridge;
+  w.invoke('setFontSizeCallback', { fontSize: 0 });
+  w.on('menu:setfont', () => w.invoke('setFontSizeCallback', { fontSize: 0 }));
+};
+if (window.WeixinJSBridge?.invoke) steady(); else document.addEventListener('WeixinJSBridgeReady', steady);
+addEventListener('hashchange', () => !PREVIEW && location.hash.length > 1 && receive(location.hash));
+
+layout();
+picks();
+choose(4);
+face('front');
+if (!PREVIEW && location.hash.length > 1) receive(location.hash); else write();
+requestAnimationFrame(frame);
+document.fonts.load('18px "Fusion Pixel"', '信').then(fitNames, () => {}); // 字体到了再量一次名字的宽度
