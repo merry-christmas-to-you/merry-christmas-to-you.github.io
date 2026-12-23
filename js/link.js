@@ -24,7 +24,7 @@ const to41 = (b) => { let s = ''; for (let i = 0; i < b.length; i += 2) { let v 
 const from41 = (s) => { const o = []; for (let i = 0; i < s.length; i += 3) { const p = [...s.slice(i, i + 3)].map((c) => B41.indexOf(c)); if (p.length < 2 || p.includes(-1)) return null; const v = p.reduceRight((a, d) => a * 41 + d, 0); if (p.length === 3) { if (v > 65535) return null; o.push(v >> 8, v & 255); } else { if (v > 255) return null; o.push(v); } } return Uint8Array.from(o); };
 
 function pack(o) {
-  const text = JSON.stringify([o.to, o.body, o.from, o.scene, o.seed]);
+  const text = JSON.stringify([o.to, o.body, o.from, o.scene, o.seed, ...(o.lang ? [o.lang] : [])]);
   const u8 = new TextEncoder().encode(text);
   const wide = text.length * 2 < u8.length;
   const bytes = wide ? Uint8Array.from({ length: text.length * 2 }, (_, i) => (i & 1 ? text.charCodeAt(i >> 1) & 255 : text.charCodeAt(i >> 1) >> 8)) : u8;
@@ -57,10 +57,10 @@ export function decode(hash) {
     if (all[0]) for (let i = 0; i + 1 < bytes.length; i += 2) text += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
     else text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     const v = JSON.parse(text);
-    if (!Array.isArray(v) || v.length !== 5) return null;
-    const [to, body, from, scene, seed] = v;
-    if (![to, body, from].every((s) => typeof s === 'string') || ![scene, seed].every(Number.isInteger)) return null;
-    const o = { to, body, from, scene, seed };
+    if (!Array.isArray(v) || v.length < 5 || v.length > 6) return null;
+    const [to, body, from, scene, seed, lang = 0] = v;
+    if (![to, body, from].every((s) => typeof s === 'string') || ![scene, seed, lang].every(Number.isInteger) || lang < 0 || lang > 2) return null;
+    const o = { to, body, from, scene, seed, lang };
     const photo = all.slice(end);
     if (scene < 0 || scene > PHOTO || seed < 0 || seed > 65535 || !valid(o) || (scene === PHOTO) !== photo.length > 0 || photo.length > MAX_BYTES) return null;
     if (photo.length) o.photo = photo;

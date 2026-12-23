@@ -56,6 +56,11 @@ body[data-mode=tree] #note{top:150px}
 #hello{position:absolute;left:0;right:0;top:56px;text-align:center;font-size:18px;line-height:24px;color:rgba(38,40,44,.66);display:none}
 #hello p:first-child{font-size:36px;line-height:44px;margin-bottom:10px;color:rgba(38,40,44,.88)}
 body[data-mode=home] #hello{display:block}
+html:not([lang=en]) #hello{top:84px}
+#langs{position:absolute;left:0;right:0;top:8px;display:none;justify-content:center;gap:4px}
+body[data-mode=home] #langs{display:flex}
+#langs button{pointer-events:auto;height:40px;padding:0 14px;font-size:16px;color:rgba(38,40,44,.5)}
+#langs button[aria-pressed=true]{color:rgba(38,40,44,.9);text-decoration:underline;text-underline-offset:6px}
 #by{position:absolute;left:0;right:0;top:803px;text-align:center;font-size:12px;line-height:16px;letter-spacing:.5px;color:rgba(38,40,44,.5);display:none}
 body:is([data-mode=home],[data-mode=read]) #by{display:block}
 body[data-mode=home] #note{top:775px}

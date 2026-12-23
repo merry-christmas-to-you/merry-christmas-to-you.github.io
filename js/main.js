@@ -5,6 +5,7 @@ import { encode, decode, LIMITS, valid, size } from './link.js';
 import { Cone, DESK } from './cone.js';
 import { temper } from './temper.js';
 import { wrap } from './gift.js';
+import { LANGS, LABELS, words } from './words.js';
 import { Tree } from './tree.js';
 import * as sound from './sound.js';
 
@@ -36,6 +37,20 @@ let cone = null;
 let trial = false; // 寄信人先种一颗看看
 let tree = null;
 let cache = [];
+// 语言：自己选过的优先；没选过就跟着收到的那封信；都没有就是英文
+let lang = 0; let t = words(0);
+const kept = () => { try { return LANGS.indexOf(localStorage.getItem('lang')); } catch { return -1; } };
+function speak(n) {
+  lang = n; t = words(n);
+  document.documentElement.lang = LANGS[n];
+  const [a, b] = $('hello').children; a.innerText = t.hello; b.textContent = t.sub;
+  F.to.placeholder = t.dear; F.body.placeholder = t.body; F.from.placeholder = t.name;
+  $('rto').lastElementChild.textContent = t.comma; $('rfrom').firstElementChild.textContent = t.dash;
+  $('leave').setAttribute('aria-label', t.leave);
+  [...$('langs').children].forEach((c, i) => c.setAttribute('aria-pressed', i === n));
+  if (mode === 'home') { note(''); starters(); }
+  fitNames();
+}
 
 function layout() {
   W = innerWidth; H = innerHeight;
@@ -110,7 +125,10 @@ function welcome() {
   tree.skip();
   setMode('home');
   note('');
-  buttons([['Choose a photo', () => $('file').click(), 'main'], ['Pick a drawing', () => write(true)]]);
+  starters();
+}
+function starters() {
+  buttons([[t.photo, () => $('file').click(), 'main'], [t.drawing, () => write(true)]]);
 }
 function write(keep) {
   setMode('write');
@@ -119,12 +137,12 @@ function write(keep) {
   for (const k in F) F[k].readOnly = false;
   $('card').hidden = false; $('card').classList.remove('small');
   note(''); fitNames();
-  buttons([['Flip', () => face(side === 'front' ? 'back' : 'front'), '', 'flip'], ['Tear it up', tearUp, 'main']]);
+  buttons([[t.flip, () => face(side === 'front' ? 'back' : 'front'), '', 'flip'], [t.tear, tearUp, 'main']]);
 }
 
 const letter = () => ({ to: F.to.value.trim(), body: F.body.value.trimEnd(), from: F.from.value.trim() });
 function tearUp() {
-  if (!valid(letter())) { face('back'); note('Write something on the back first'); F.body.focus({ preventScroll: true }); return; }
+  if (!valid(letter())) { face('back'); note(t.first); F.body.focus({ preventScroll: true }); return; }
   document.activeElement?.blur();
   face('front');
   setMode('break');
@@ -140,15 +158,15 @@ function tearUp() {
 }
 function handoff() {
   $('card').hidden = true;
-  if (!cone.touched) note('Swipe to tear it up');
+  if (!cone.touched) note(t.swipe);
 }
 function sealed() {
   sound.tok();
   setMode('cone');
   note('');
-  const list = [['Send', send, 'main']];
-  if (!PREVIEW) list.push(['Try planting it', () => { trial = true; gift(); }]);
-  buttons([...list, ['Write another', () => { face('front'); write(); }, '', 'again']]);
+  const list = [[t.send, send, 'main']];
+  if (!PREVIEW) list.push([t.trial, () => { trial = true; gift(); }]);
+  buttons([...list, [t.another, () => { face('front'); write(); }, '', 'again']]);
 }
 function resting() { // 封好的松果，放在桌上
   cone = new Cone(im, theme, seed, null);
@@ -172,8 +190,8 @@ function gift() {
   cone.onland = () => { sound.thud(); note(''); buttons([]); };
   cone.onborn = plant;
   setMode('gift');
-  buttons([['Plant the pinecone', () => cone?.plant(), 'sr']]); // 看不见，留给读屏和键盘
-  note('Drag the pinecone into the snow');
+  buttons([[t.plant, () => cone?.plant(), 'sr']]); // 看不见，留给读屏和键盘
+  note(t.drag);
 }
 function plant() {
   const pieces = Array.from({ length: 420 }, () => ({ x: 238 + (Math.random() + Math.random() - 1) * 110, y: 644 + Math.random() * 18, c: cone.pick() }));
@@ -191,7 +209,7 @@ function plant() {
 function grown() {
   if (tree.gathering != null) return;
   sound.chime();
-  buttons([['Open the letter', gather, 'glow', 'letter']]);
+  buttons([[t.open, gather, 'glow', 'letter']]);
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* 微信里有时不给用，换老办法 */ }
@@ -205,29 +223,29 @@ async function copy(text) {
 }
 async function send() {
   if (PREVIEW) { // 体验页没有能带信的链接：直接换到收信人的视角
-    const l = { to: F.to.value.trim(), body: F.body.value.trimEnd(), from: F.from.value.trim(), scene, seed, photo: scene === PHOTO ? mine.bytes : null };
+    const l = { to: F.to.value.trim(), body: F.body.value.trimEnd(), from: F.from.value.trim(), scene, seed, lang, photo: scene === PHOTO ? mine.bytes : null };
     buttons([]); note('');
     setTimeout(() => receive(`#${encode(l)}`), 500);
     return;
   }
-  const url = `${location.origin}${location.pathname}#${encode({ to: F.to.value.trim(), body: F.body.value.trimEnd(), from: F.from.value.trim(), scene, seed, photo: scene === PHOTO ? mine.bytes : null })}`;
+  const url = `${location.origin}${location.pathname}#${encode({ to: F.to.value.trim(), body: F.body.value.trimEnd(), from: F.from.value.trim(), scene, seed, lang, photo: scene === PHOTO ? mine.bytes : null })}`;
   history.replaceState(null, '', url); // 从微信右上角转发时，带出去的也是这封信
   const code = url.slice(url.indexOf('#') + 1); const l = letter();
-  await Promise.race([document.fonts.load('96px "Fusion Pixel"', `Merry Christmas${l.to}${l.from}`), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
-  const c = cone && wrap({ head: url.slice(0, -code.length), code, to: l.to, from: l.from, theme, seed, cone: cone.sprite() });
+  await Promise.race([document.fonts.load('96px "Fusion Pixel"', `Merry Christmas${t.cardTo}${t.cardFrom}${l.to}${l.from}`), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
+  const c = cone && wrap({ head: url.slice(0, -code.length), code, to: l.to, from: l.from, theme, seed, t, cone: cone.sprite() });
   if (!c) { share(url); return; }
   $('gift').src = c.toDataURL('image/png'); // 用图片，微信里长按才能转发、识别
   cone = null; setMode('gifted'); sound.chime();
   const touch = matchMedia('(pointer: coarse)').matches;
-  note(touch ? 'Press and hold the picture to send it' : 'Send this picture to your friend');
+  note(touch ? t.hold : t.give);
   const save = () => { const a = document.createElement('a'); a.href = $('gift').src; a.download = 'merry-christmas.png'; a.click(); };
-  buttons([...(touch ? [] : [['Save picture', save, 'main']]), ['Copy link', () => share(url), '', 'link'], ['Write another', () => { face('front'); write(); }, '', 'again']]);
+  buttons([...(touch ? [] : [[t.save, save, 'main']]), [t.link, () => share(url), '', 'link'], [t.another, () => { face('front'); write(); }, '', 'again']]);
 }
 async function share(url) {
-  if (await copy(url)) note('Link copied');
+  if (await copy(url)) note(t.copied);
   else {
     $('link').value = url; $('link').classList.add('show'); $('link').select();
-    note('Copy the link below and send it');
+    note(t.manual);
   }
 }
 
@@ -236,9 +254,10 @@ async function receive(hash) {
   const pic = o?.photo ? await unpack(o.photo) : null;
   if (!o || (o.photo && !pic)) {
     home();
-    write(); note('This letter got lost. The link may be incomplete');
+    write(); note(t.lost);
     return;
   }
+  if (kept() < 0) speak(o.lang);
   for (const k in F) F[k].value = o[k];
   fitNames();
   if (o.photo) mine = { bytes: o.photo, im: pic };
@@ -258,7 +277,7 @@ function gather() {
     setMode('read');
     setTimeout(() => {
       face('back');
-      buttons([['Flip', () => face(side === 'front' ? 'back' : 'front'), '', 'flip'], trial ? ['Back to send', resting, 'main'] : ['Write back', () => { home(); const to = F.from.value; face('front'); write(); F.to.value = to; fitNames(); mine = null; choose(4); picks(); }, 'main']]);
+      buttons([[t.flip, () => face(side === 'front' ? 'back' : 'front'), '', 'flip'], trial ? [t.back, resting, 'main'] : [t.reply, () => { home(); const to = F.from.value; face('front'); write(); F.to.value = to; fitNames(); mine = null; choose(4); picks(); }, 'main']]);
     }, calm ? 50 : 1100);
   };
 }
@@ -293,7 +312,7 @@ stage.addEventListener('pointermove', (e) => {
   }
 });
 let puff = 0;
-const up = () => { if (cone) { cone.drop(); if (mode === 'gift' && cone.stage === 'gift') note('Drag the pinecone into the snow'); } last = null; };
+const up = () => { if (cone) { cone.drop(); if (mode === 'gift' && cone.stage === 'gift') note(t.drag); } last = null; };
 stage.addEventListener('pointerup', up);
 stage.addEventListener('pointercancel', up);
 stage.addEventListener('pointerleave', () => { last = null; });
@@ -348,10 +367,11 @@ const check = () => {
   const over = () => size(b.value) > LIMITS.body || b.scrollHeight > b.clientHeight + 2;
   if (over()) {
     const p = Math.max(0, b.selectionStart - (b.value.length - before.length));
-    if (b.value.length > before.length) { b.value = before; b.setSelectionRange(p, p); }
+    if (b.value.length > before.length && b.selectionStart < b.value.length) { b.value = before; b.setSelectionRange(p, p); } // 在中间插字：不动后面的
+    else if (b.value.length > 700) b.value = b.value.slice(0, 700); // 在末尾粘贴太长：留下放得下的
     while (over()) b.value = chars(b.value).slice(0, -1).join('');
     before = b.value;
-    note('The page is full');
+    note(t.full);
   } else { before = b.value; note(''); }
   for (const k of ['to', 'from']) while (size(F[k].value) > LIMITS.name) F[k].value = chars(F[k].value).slice(0, -1).join('');
   fitNames();
@@ -371,7 +391,7 @@ function picks() {
     return b;
   });
   const add = document.createElement('button');
-  add.setAttribute('aria-label', 'Use your own photo');
+  add.setAttribute('aria-label', t.own);
   if (mine) add.append(toCanvas(mine.im)); else add.innerHTML = ICON.plus;
   add.onclick = () => (mine && scene !== PHOTO ? choose(PHOTO) : $('file').click());
   $('picks').replaceChildren(...list, add);
@@ -383,7 +403,7 @@ $('file').onchange = async () => {
   if (!f) return;
   try { mine = await pack(await open(f)); scene = PHOTO; picks(); choose(PHOTO); note('');
     if (mode === 'home') { write(true); setTimeout(() => { if (mode === 'write' && side === 'front') face('back'); }, 1500); } // 先看一眼照片，再翻到背面写信
-  } catch { note('That photo won\'t open. Try another one'); }
+  } catch { note(t.bad); }
 };
 // 上一步：卡片 → 松果 → 照片；信 → 照片 → 开场。写过的字都留着
 $('leave').onclick = () => {
@@ -406,7 +426,14 @@ const steady = () => {
 if (window.WeixinJSBridge?.invoke) steady(); else document.addEventListener('WeixinJSBridgeReady', steady);
 addEventListener('hashchange', () => !PREVIEW && location.hash.length > 1 && receive(location.hash));
 
+$('langs').replaceChildren(...LABELS.map((s, n) => {
+  const b = document.createElement('button');
+  b.textContent = s; b.lang = LANGS[n];
+  b.onclick = () => { sound.wake(); try { localStorage.setItem('lang', LANGS[n]); } catch { /* 记不住就算了 */ } speak(n); };
+  return b;
+}));
 layout();
+speak(Math.max(0, kept()));
 picks();
 choose(4);
 face('front');
