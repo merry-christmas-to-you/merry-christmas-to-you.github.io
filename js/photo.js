@@ -5,7 +5,7 @@ import { ART } from './art.js';
 import { SIZE, squeeze, expand } from './codec.js';
 
 export const MAX_BYTES = 2600; // 收信时最多接受这么大
-const TARGET = 900; // 寄信时压到这么小，装得进二维码
+const TARGET = 1150; // 寄信时压到这么小，装得进二维码
 // 旧一点的手机没有 createImageBitmap，退回用 <img> 解码
 async function decode(blob, opt) {
   try { return await createImageBitmap(blob, opt); } catch { /* 往下走 */ }
@@ -67,19 +67,19 @@ function sizeOf(b) {
   }
   return null;
 }
-function finish(src) {
-  const c = canvas(ART.w, ART.h);
+function finish(src, { w, h } = ART) {
+  const c = canvas(w, h);
   const g = c.getContext('2d');
   g.imageSmoothingQuality = 'high';
-  g.drawImage(src, 0, 0, ART.w, ART.h);
-  return pixelate(g.getImageData(0, 0, ART.w, ART.h));
+  g.drawImage(src, 0, 0, w, h);
+  return pixelate(g.getImageData(0, 0, w, h));
 }
 export async function unpack(bytes) {
   if (bytes[0] !== 0xff) {
     const im = expand(bytes);
     if (!im) return null;
-    const c = canvas(SIZE.w, SIZE.h); c.getContext('2d').putImageData(im, 0, 0);
-    return finish(c);
+    const c = canvas(im.width, im.height); c.getContext('2d').putImageData(im, 0, 0);
+    return finish(c, bytes[0] === 2 ? SIZE : ART); // 新照片一格对一格，比自带的画细一点
   }
   const size = sizeOf(bytes);
   if (!size || size[0] < 8 || size[1] < 8 || size[0] > ART.w || size[1] > ART.h) return null;

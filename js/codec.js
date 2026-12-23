@@ -1,11 +1,13 @@
 // 很小的图片压缩：8×8 余弦变换 + 自适应算术编码，没有文件头。一张照片八九百字节，装得进二维码
 import { clamp } from './util.js';
 
-export const SIZE = { w: 96, h: 128 };
+export const SIZE = { w: 144, h: 192 };
+const OLD = { w: 96, h: 128 }; // 第一版卡片里的照片，仍然要打得开
 const ZIG = [0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63];
 const QY = [16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99];
 const QC = [17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99, 99, 99, 99, 99];
-const table = (q, c) => { const s = q < 50 ? 50 / q : (100 - q) / 50; return Array.from({ length: 64 }, (_, i) => Math.max(1, (c ? QC[i] ?? 99 : QY[i]) * s)); };
+// 新版的底色（每块的平均值）存得更准，不然压得狠了会一块一块的
+const table = (q, c, v) => { const s = q < 50 ? 50 / q : (100 - q) / 50; return Array.from({ length: 64 }, (_, i) => Math.max(1, (c ? QC[i] ?? 99 : QY[i]) * s * (v === 2 ? (i === 0 ? (c ? 0.45 : 0.6) : c && (i === 1 || i === 8) ? 0.7 : 1) : 1))); };
 const COS = Array.from({ length: 64 }, (_, i) => Math.cos((((i >> 3) * 2 + 1) * (i & 7) * Math.PI) / 16) * ((i & 7) ? 0.5 : Math.SQRT1_2 / 2));
 
 function dct(b, back) {
@@ -71,7 +73,7 @@ function walk(io, planes) {
     }
   }
 }
-const frame = (full) => [[12, 16], [6, 8], [6, 8]].map(([w, h]) => ({ w, h, full, q: new Int32Array(w * h * 64), last: new Uint8Array(w * h) }));
+const frame = (full, { w: W, h: H }) => [[W / 8, H / 8], [W / 16, H / 16], [W / 16, H / 16]].map(([w, h]) => ({ w, h, full, q: new Int32Array(w * h * 64), last: new Uint8Array(w * h) }));
 
 export function squeeze(im, limit) {
   const { w, h } = SIZE; const d = im.data;
@@ -80,22 +82,29 @@ export function squeeze(im, limit) {
     const i = (y * w + x) * 4; const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; const j = (y >> 1) * (w / 2) + (x >> 1);
     Y[y * w + x] = l - 128; B[j] += (d[i + 2] - l) * 0.564 / 4; R[j] += (d[i] - l) * 0.713 / 4;
   }
-  const coef = [Y, B, R].map((src, n) => { const W = n ? w / 2 : w; const f = frame(true)[n]; const o = new Float64Array(f.q.length); for (let by = 0; by < f.h; by++) for (let bx = 0; bx < f.w; bx++) { const b = new Float64Array(64); for (let i = 0; i < 64; i++) b[i] = src[(by * 8 + (i >> 3)) * W + bx * 8 + (i & 7)]; o.set(dct(b), (by * f.w + bx) * 64); } return o; });
+  const coef = [Y, B, R].map((src, n) => { const W = n ? w / 2 : w; const f = frame(true, SIZE)[n]; const o = new Float64Array(f.q.length); for (let by = 0; by < f.h; by++) for (let bx = 0; bx < f.w; bx++) { const b = new Float64Array(64); for (let i = 0; i < 64; i++) b[i] = src[(by * 8 + (i >> 3)) * W + bx * 8 + (i & 7)]; o.set(dct(b), (by * f.w + bx) * 64); } return o; });
   const at = (q) => {
-    const ps = frame(true);
-    ps.forEach((p, n) => { const t = table(q, n > 0); for (let i = 0; i < p.q.length; i++) { const k = i & 63; const v = coef[n][(i & ~63) + ZIG[k]] / t[ZIG[k]]; const a = Math.floor(Math.abs(v) + (k ? 0.36 : 0.5)); p.q[i] = v < 0 ? -a : a; } });
-    const io = new Writer(); walk(io, ps); return [1, q, ...io.end()];
+    const ps = frame(true, SIZE);
+    ps.forEach((p, n) => { const t = table(q, n > 0, 2); for (let i = 0; i < p.q.length; i++) { const k = i & 63; const v = coef[n][(i & ~63) + ZIG[k]] / t[ZIG[k]]; const a = Math.floor(Math.abs(v) + (k ? 0.36 : 0.5)); p.q[i] = v < 0 ? -a : a; } });
+    const io = new Writer(); walk(io, ps); return [2, q, ...io.end()];
   };
   let lo = 2; let hi = 92; let best = at(lo);
   while (lo < hi) { const q = (lo + hi + 1) >> 1; const o = at(q); if (o.length <= limit) { best = o; lo = q; } else hi = q - 1; }
   return Uint8Array.from(best);
 }
+// 相邻两块差得不多，就是压缩留下的接缝，抹平；差得多才是真的边缘，不动
+function seams(o, W, H, most) {
+  const fix = (i, s) => { const d = o[i] - o[i - s]; if (Math.abs(d) > most || Math.abs(o[i - s] - o[i - 2 * s]) > most / 2 || Math.abs(o[i + s] - o[i]) > most / 2) return; o[i - s] += d * 0.36; o[i] -= d * 0.36; o[i - 2 * s] += d * 0.16; o[i + s] -= d * 0.16; };
+  for (let y = 0; y < H; y++) for (let x = 8; x < W; x += 8) fix(y * W + x, 1);
+  for (let y = 8; y < H; y += 8) for (let x = 0; x < W; x++) fix(y * W + x, W);
+}
 export function expand(bytes) {
-  if (bytes[0] !== 1 || bytes[1] < 2 || bytes[1] > 92) return null;
-  const { w, h } = SIZE; const ps = frame(false); walk(new Reader(bytes.subarray(2)), ps);
+  const v = bytes[0]; if ((v !== 1 && v !== 2) || bytes[1] < 2 || bytes[1] > 92) return null;
+  const { w, h } = v === 2 ? SIZE : OLD; const ps = frame(false, { w, h }); walk(new Reader(bytes.subarray(2)), ps);
   const px = ps.map((p, n) => {
-    const W = n ? w / 2 : w; const o = new Float64Array(p.w * p.h * 64); const t = table(bytes[1], n > 0);
+    const W = n ? w / 2 : w; const o = new Float64Array(p.w * p.h * 64); const t = table(bytes[1], n > 0, v);
     for (let by = 0; by < p.h; by++) for (let bx = 0; bx < p.w; bx++) { const b = new Float64Array(64); for (let k = 0; k < 64; k++) b[ZIG[k]] = clamp(p.q[(by * p.w + bx) * 64 + k], -4096, 4096) * t[ZIG[k]]; dct(b, true).forEach((v, i) => { o[(by * 8 + (i >> 3)) * W + bx * 8 + (i & 7)] = v; }); }
+    if (v === 2) seams(o, W, p.h * 8, Math.min(34, t[0] / 5 + 4));
     return o;
   });
   const im = new ImageData(w, h); const cw = w / 2; const ch = h / 2;
