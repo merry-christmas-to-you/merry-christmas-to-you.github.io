@@ -1,8 +1,8 @@
 // 圣诞树：每一帧直接往一张很小的图上写像素，再放大，所以边缘永远是干净的方块
-import { rng, clamp, lerp, smooth, canvas, TAU, D, CARD } from './util.js';
-import { lum } from './art.js';
-import { decorate } from './xmas.js';
-import { ground } from './cone.js';
+import { rng, clamp, lerp, smooth, canvas, TAU, D, CARD } from './util.js?v=e40f6d6d61';
+import { lum } from './art.js?v=e40f6d6d61';
+import { decorate } from './xmas.js?v=e40f6d6d61';
+import { ground } from './cone.js?v=e40f6d6d61';
 
 export const PX = 3; // 一个像素等于 3 个设计单位
 const GROUND = 668;

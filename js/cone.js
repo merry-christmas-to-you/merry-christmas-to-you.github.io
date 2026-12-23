@@ -1,6 +1,6 @@
 // 松果：照片撕碎，碎片一片片拼成它；对方把它种进雪里，自己发芽
-import { rng, clamp, lerp, smooth, canvas, TAU, D } from './util.js';
-import { lch, rgb } from './temper.js';
+import { rng, clamp, lerp, smooth, canvas, TAU, D } from './util.js?v=e40f6d6d61';
+import { lch, rgb } from './temper.js?v=e40f6d6d61';
 
 const PX = 3;
 const CX = 238;

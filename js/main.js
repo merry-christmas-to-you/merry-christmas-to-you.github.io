@@ -1,13 +1,13 @@
-import { canvas, chars, clamp, smooth, D, CARD } from './util.js';
-import { ART, SCENES, PHOTO, paint, paintPaper, themeOf, toCanvas, css } from './art.js';
-import { open, pack, unpack } from './photo.js';
-import { encode, decode, LIMITS, valid, size } from './link.js';
-import { Cone, DESK } from './cone.js';
-import { temper } from './temper.js';
-import { wrap } from './gift.js';
-import { LANGS, LABELS, words } from './words.js';
-import { Tree } from './tree.js';
-import * as sound from './sound.js';
+import { canvas, chars, clamp, smooth, D, CARD } from './util.js?v=e40f6d6d61';
+import { ART, SCENES, PHOTO, paint, paintPaper, themeOf, toCanvas, css } from './art.js?v=e40f6d6d61';
+import { open, pack, unpack } from './photo.js?v=e40f6d6d61';
+import { encode, decode, LIMITS, valid, size } from './link.js?v=e40f6d6d61';
+import { Cone, DESK } from './cone.js?v=e40f6d6d61';
+import { temper } from './temper.js?v=e40f6d6d61';
+import { wrap } from './gift.js?v=e40f6d6d61';
+import { LANGS, LABELS, words } from './words.js?v=e40f6d6d61';
+import { Tree } from './tree.js?v=e40f6d6d61';
+import * as sound from './sound.js?v=e40f6d6d61';
 
 const $ = (id) => document.getElementById(id);
 const PREVIEW = 'preview' in document.body.dataset;
