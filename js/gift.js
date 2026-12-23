@@ -36,8 +36,8 @@ export function wrap({ head, code, to, from, theme, cone, seed }) {
   g.textBaseline = 'middle'; g.textAlign = 'center';
   const font = '"Fusion Pixel","PingFang SC","Microsoft YaHei",sans-serif';
   const say = (s, x, y, size, f) => { g.font = `${size}px ${font}`; while (size > 36 && g.measureText(s).width > (pw - 14) * U) { size -= 12; g.font = `${size}px ${font}`; } g.fillStyle = f; g.fillText(s, x * U, y * U); };
-  say(to ? `给 ${to}` : '给你的一封信', W / 2, py + 146.5, 60, '#3a1d1f');
-  say(from ? `${from} 寄来的 · 长按打开` : '长按打开', W / 2, py + 158.5, 36, '#9a6a60');
+  say(to ? `To ${to.replace(/^(dear|to)\s+/i, '')}` : 'A letter for you', W / 2, py + 146.5, 60, '#3a1d1f');
+  say(from ? `From ${from} · Hold to open` : 'Hold to open', W / 2, py + 158.5, 36, '#9a6a60');
   // 标题
   g.font = `96px ${font}`; g.fillStyle = deep; g.fillRect(24 * U, 11 * U, (W - 48) * U, 20 * U); box(24, 11, W - 48, 1, GOLD); box(24, 30, W - 48, 1, GOLD); box(24, 11, 1, 20, GOLD); box(W - 25, 11, 1, 20, GOLD);
   say('Merry Christmas', W / 2, 21.6, 96, '#fff6e2');

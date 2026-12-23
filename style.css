@@ -21,12 +21,13 @@ button{cursor:pointer;touch-action:manipulation}
 #body{display:block;top:103px;width:308px;height:243px;resize:none;overflow:hidden}
 #rfrom{top:346px!important;width:218px;justify-content:flex-end}
 #from{width:70px}
+#back .row:has(input:read-only:placeholder-shown){visibility:hidden}
 #back ::placeholder{color:var(--pen,#432);opacity:.38}
 body[data-mode=write] #card,body[data-mode=read] #card{pointer-events:auto}
 #card[hidden]{display:none}
 
 #buttons{position:absolute;left:0;right:0;top:617px;display:flex;justify-content:center;gap:10px}
-body:is([data-mode=cone],[data-mode=gift],[data-mode=tree]) #buttons{top:725px}
+body:is([data-mode=home],[data-mode=cone],[data-mode=gift],[data-mode=tree]) #buttons{top:725px}
 #buttons button,#leave,#picks button{pointer-events:auto}
 #buttons button{height:44px;min-width:44px;border-radius:22px;padding:0 22px;font-size:18px;background:rgba(255,255,255,.76);box-shadow:0 1px 4px rgba(30,32,38,.08);transition:transform .15s,background .2s}
 #buttons .main{background:rgba(38,40,44,.84);color:rgba(255,255,255,.94)}
@@ -42,7 +43,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 body[data-mode=gifted] #buttons{top:630px}
 body[data-mode=gifted] #note{top:593px}
 #leave{position:absolute;left:12px;top:12px;width:44px;height:44px;display:none;place-items:center}
-body:is([data-mode=break],[data-mode=gifted]) #leave{display:grid}
+body:is([data-mode=write],[data-mode=break],[data-mode=cone],[data-mode=gifted]) #leave{display:grid}
 body[data-busy] #leave{display:none}
 #note{position:absolute;left:20px;right:20px;top:784px;text-align:center;font-size:18px;line-height:24px;color:rgba(38,40,44,.66);transition:opacity .4s}
 #note:empty{opacity:0}
@@ -52,6 +53,9 @@ body[data-mode=gift] #note{top:712px;font-size:21px;color:rgba(38,40,44,.86)}
 #buttons .sr{width:1px;height:1px;min-width:0;padding:0}
 body[data-mode=tree] #note{top:150px}
 
+#hello{position:absolute;left:0;right:0;top:56px;text-align:center;font-size:18px;line-height:24px;color:rgba(38,40,44,.66);display:none}
+#hello p:first-child{font-size:36px;line-height:44px;margin-bottom:10px;color:rgba(38,40,44,.88)}
+body[data-mode=home] #hello{display:block}
 #picks{position:absolute;left:0;right:0;top:712px;display:flex;justify-content:center;gap:10px;transition:opacity .3s}
 #picks button{width:45px;height:52px;border-radius:7px;overflow:hidden;box-shadow:0 1px 3px rgba(30,32,38,.2);background:rgba(255,255,255,.8)}
 #picks button[aria-pressed=true]{outline:2px solid rgba(38,40,44,.72);outline-offset:3px}

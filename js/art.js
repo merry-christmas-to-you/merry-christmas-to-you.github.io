@@ -10,12 +10,12 @@ const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 
 // ramp 从暗到亮
 export const SCENES = [
-  { name: '绿门', leaf: 'leaf', wood: '#33302f', ramp: ramp('#13211f #1d3330 #2b4c3f #3f6a4a #5b8a57 #7fa868 #a7c886 #cfe0c4 #eef4ea') },
-  { name: '摩天轮', leaf: 'blossom', wood: '#4a3230', ramp: ramp('#33111f #501d33 #74294a #a23a60 #cf4c78 #e27799 #efa6bf #f7d0de #fdf1f5') },
-  { name: '窗边的猫', leaf: 'fan', wood: '#4b3524', ramp: ramp('#3b2410 #5f3c14 #87581a #b27a1e #d59c2c #e9b944 #f3d06b #f9e4a0 #fef7dc') },
-  { name: '红邮筒', leaf: 'maple', wood: '#3a2422', ramp: ramp('#2c0c10 #4d1114 #7a1b1a #a82a1f #cf4527 #e36a34 #ee9350 #f5bd80 #fce6c4') },
-  { name: '雪松', leaf: 'needle', wood: '#3a3330', ramp: ramp('#14211f #20332f #324a45 #4d6661 #73898a #9fb0b4 #c3d0d4 #e0e8ea #fbfdfd') },
-  { name: '晚海', leaf: 'leaf', wood: '#3b3238', ramp: ramp('#14203f #1f3560 #2f4f86 #4b6fa6 #7d8dbb #c08fae #ee9f94 #f8c79c #fef0cf') },
+  { name: 'Green door', leaf: 'leaf', wood: '#33302f', ramp: ramp('#13211f #1d3330 #2b4c3f #3f6a4a #5b8a57 #7fa868 #a7c886 #cfe0c4 #eef4ea') },
+  { name: 'Ferris wheel', leaf: 'blossom', wood: '#4a3230', ramp: ramp('#33111f #501d33 #74294a #a23a60 #cf4c78 #e27799 #efa6bf #f7d0de #fdf1f5') },
+  { name: 'Cat by the window', leaf: 'fan', wood: '#4b3524', ramp: ramp('#3b2410 #5f3c14 #87581a #b27a1e #d59c2c #e9b944 #f3d06b #f9e4a0 #fef7dc') },
+  { name: 'Red postbox', leaf: 'maple', wood: '#3a2422', ramp: ramp('#2c0c10 #4d1114 #7a1b1a #a82a1f #cf4527 #e36a34 #ee9350 #f5bd80 #fce6c4') },
+  { name: 'Snowy pines', leaf: 'needle', wood: '#3a3330', ramp: ramp('#14211f #20332f #324a45 #4d6661 #73898a #9fb0b4 #c3d0d4 #e0e8ea #fbfdfd') },
+  { name: 'Evening sea', leaf: 'leaf', wood: '#3b3238', ramp: ramp('#14203f #1f3560 #2f4f86 #4b6fa6 #7d8dbb #c08fae #ee9f94 #f8c79c #fef0cf') },
 ];
 export const PHOTO = SCENES.length;
 

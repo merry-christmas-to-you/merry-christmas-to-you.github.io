@@ -1,7 +1,7 @@
 import { canvas, chars, clamp, smooth, D, CARD } from './util.js';
 import { ART, SCENES, PHOTO, paint, paintPaper, themeOf, toCanvas, css } from './art.js';
 import { open, pack, unpack } from './photo.js';
-import { encode, decode, LIMITS, valid } from './link.js';
+import { encode, decode, LIMITS, valid, size } from './link.js';
 import { Cone, DESK } from './cone.js';
 import { temper } from './temper.js';
 import { wrap } from './gift.js';
@@ -101,6 +101,17 @@ function face(to) {
   $('back').inert = !back;
 }
 
+// 开场：先看见一棵长好的树，知道这是送给朋友的，再选合照
+function welcome() {
+  choose(0);
+  $('card').hidden = true;
+  tree = new Tree(im, theme, seed, null, drawFront(canvas(412, 537)));
+  tree.size(W, H, S, OX, OY);
+  tree.skip();
+  setMode('home');
+  note('');
+  buttons([['Choose a photo', () => $('file').click(), 'main'], ['Pick a drawing', () => write(true)]]);
+}
 function write(keep) {
   setMode('write');
   cone = tree = null; trial = false;
@@ -108,12 +119,12 @@ function write(keep) {
   for (const k in F) F[k].readOnly = false;
   $('card').hidden = false; $('card').classList.remove('small');
   note(''); fitNames();
-  buttons([['翻面', () => face(side === 'front' ? 'back' : 'front'), '', 'flip'], ['撕碎它', tearUp, 'main']]);
+  buttons([['Flip', () => face(side === 'front' ? 'back' : 'front'), '', 'flip'], ['Tear it up', tearUp, 'main']]);
 }
 
 const letter = () => ({ to: F.to.value.trim(), body: F.body.value.trimEnd(), from: F.from.value.trim() });
 function tearUp() {
-  if (!valid(letter())) { face('back'); note('先在背面写一句话，再撕碎它'); F.body.focus({ preventScroll: true }); return; }
+  if (!valid(letter())) { face('back'); note('Write something on the back first'); F.body.focus({ preventScroll: true }); return; }
   document.activeElement?.blur();
   face('front');
   setMode('break');
@@ -129,15 +140,15 @@ function tearUp() {
 }
 function handoff() {
   $('card').hidden = true;
-  if (!cone.touched) note('划一划，把它撕碎');
+  if (!cone.touched) note('Swipe to tear it up');
 }
 function sealed() {
   sound.tok();
   setMode('cone');
   note('');
-  const list = [['寄出', send, 'main']];
-  if (!PREVIEW) list.push(['种下看看', () => { trial = true; gift(); }]);
-  buttons([...list, ['再写一封', () => { face('front'); write(); }, '', 'again']]);
+  const list = [['Send', send, 'main']];
+  if (!PREVIEW) list.push(['Try planting it', () => { trial = true; gift(); }]);
+  buttons([...list, ['Write another', () => { face('front'); write(); }, '', 'again']]);
 }
 function resting() { // 封好的松果，放在桌上
   cone = new Cone(im, theme, seed, null);
@@ -161,8 +172,8 @@ function gift() {
   cone.onland = () => { sound.thud(); note(''); buttons([]); };
   cone.onborn = plant;
   setMode('gift');
-  buttons([['种下松果', () => cone?.plant(), 'sr']]); // 看不见，留给读屏和键盘
-  note('把松果拖进雪里');
+  buttons([['Plant the pinecone', () => cone?.plant(), 'sr']]); // 看不见，留给读屏和键盘
+  note('Drag the pinecone into the snow');
 }
 function plant() {
   const pieces = Array.from({ length: 420 }, () => ({ x: 238 + (Math.random() + Math.random() - 1) * 110, y: 644 + Math.random() * 18, c: cone.pick() }));
@@ -180,7 +191,7 @@ function plant() {
 function grown() {
   if (tree.gathering != null) return;
   sound.chime();
-  buttons([['打开信', gather, 'glow', 'letter']]);
+  buttons([['Open the letter', gather, 'glow', 'letter']]);
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* 微信里有时不给用，换老办法 */ }
@@ -202,21 +213,21 @@ async function send() {
   const url = `${location.origin}${location.pathname}#${encode({ to: F.to.value.trim(), body: F.body.value.trimEnd(), from: F.from.value.trim(), scene, seed, photo: scene === PHOTO ? mine.bytes : null })}`;
   history.replaceState(null, '', url); // 从微信右上角转发时，带出去的也是这封信
   const code = url.slice(url.indexOf('#') + 1); const l = letter();
-  await Promise.race([document.fonts.load('96px "Fusion Pixel"', `Merry Christmas给寄来的长按打开${l.to}${l.from}`), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
+  await Promise.race([document.fonts.load('96px "Fusion Pixel"', `Merry Christmas${l.to}${l.from}`), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
   const c = cone && wrap({ head: url.slice(0, -code.length), code, to: l.to, from: l.from, theme, seed, cone: cone.sprite() });
   if (!c) { share(url); return; }
   $('gift').src = c.toDataURL('image/png'); // 用图片，微信里长按才能转发、识别
   cone = null; setMode('gifted'); sound.chime();
   const touch = matchMedia('(pointer: coarse)').matches;
-  note(touch ? '长按图片，发给 TA' : '把这张图发给 TA');
+  note(touch ? 'Press and hold the picture to send it' : 'Send this picture to your friend');
   const save = () => { const a = document.createElement('a'); a.href = $('gift').src; a.download = 'merry-christmas.png'; a.click(); };
-  buttons([...(touch ? [] : [['保存图片', save, 'main']]), ['复制链接', () => share(url), '', 'link'], ['再写一封', () => { face('front'); write(); }, '', 'again']]);
+  buttons([...(touch ? [] : [['Save picture', save, 'main']]), ['Copy link', () => share(url), '', 'link'], ['Write another', () => { face('front'); write(); }, '', 'again']]);
 }
 async function share(url) {
-  if (await copy(url)) note('链接已复制');
+  if (await copy(url)) note('Link copied');
   else {
     $('link').value = url; $('link').classList.add('show'); $('link').select();
-    note('复制下面这条链接，发给 TA');
+    note('Copy the link below and send it');
   }
 }
 
@@ -225,7 +236,7 @@ async function receive(hash) {
   const pic = o?.photo ? await unpack(o.photo) : null;
   if (!o || (o.photo && !pic)) {
     home();
-    write(); note('这封信没有送到，链接可能不完整');
+    write(); note('This letter got lost. The link may be incomplete');
     return;
   }
   for (const k in F) F[k].value = o[k];
@@ -247,7 +258,7 @@ function gather() {
     setMode('read');
     setTimeout(() => {
       face('back');
-      buttons([['翻面', () => face(side === 'front' ? 'back' : 'front'), '', 'flip'], trial ? ['回去寄出', resting, 'main'] : ['回一封', () => { home(); const to = F.from.value; face('front'); write(); F.to.value = to; fitNames(); mine = null; choose(4); picks(); }, 'main']]);
+      buttons([['Flip', () => face(side === 'front' ? 'back' : 'front'), '', 'flip'], trial ? ['Back to send', resting, 'main'] : ['Write back', () => { home(); const to = F.from.value; face('front'); write(); F.to.value = to; fitNames(); mine = null; choose(4); picks(); }, 'main']]);
     }, calm ? 50 : 1100);
   };
 }
@@ -282,7 +293,7 @@ stage.addEventListener('pointermove', (e) => {
   }
 });
 let puff = 0;
-const up = () => { if (cone) { cone.drop(); if (mode === 'gift' && cone.stage === 'gift') note('把松果拖进雪里'); } last = null; };
+const up = () => { if (cone) { cone.drop(); if (mode === 'gift' && cone.stage === 'gift') note('Drag the pinecone into the snow'); } last = null; };
 stage.addEventListener('pointerup', up);
 stage.addEventListener('pointercancel', up);
 stage.addEventListener('pointerleave', () => { last = null; });
@@ -334,15 +345,15 @@ let composing = false;
 const check = () => {
   if (composing) return;
   const b = F.body;
-  const over = () => chars(b.value).length > LIMITS.body || b.scrollHeight > b.clientHeight + 2;
+  const over = () => size(b.value) > LIMITS.body || b.scrollHeight > b.clientHeight + 2;
   if (over()) {
     const p = Math.max(0, b.selectionStart - (b.value.length - before.length));
     if (b.value.length > before.length) { b.value = before; b.setSelectionRange(p, p); }
     while (over()) b.value = chars(b.value).slice(0, -1).join('');
     before = b.value;
-    note(`写满了，最多 ${LIMITS.body} 个字、九行`);
+    note('The page is full');
   } else { before = b.value; note(''); }
-  for (const k of ['to', 'from']) { const c = chars(F[k].value); if (c.length > LIMITS.name) F[k].value = c.slice(0, LIMITS.name).join(''); }
+  for (const k of ['to', 'from']) while (size(F[k].value) > LIMITS.name) F[k].value = chars(F[k].value).slice(0, -1).join('');
   fitNames();
 };
 for (const k in F) {
@@ -360,7 +371,7 @@ function picks() {
     return b;
   });
   const add = document.createElement('button');
-  add.setAttribute('aria-label', '放一张自己的照片');
+  add.setAttribute('aria-label', 'Use your own photo');
   if (mine) add.append(toCanvas(mine.im)); else add.innerHTML = ICON.plus;
   add.onclick = () => (mine && scene !== PHOTO ? choose(PHOTO) : $('file').click());
   $('picks').replaceChildren(...list, add);
@@ -370,9 +381,16 @@ $('file').onchange = async () => {
   const f = $('file').files[0];
   $('file').value = '';
   if (!f) return;
-  try { mine = await pack(await open(f)); scene = PHOTO; picks(); choose(PHOTO); note(''); } catch { note('这张照片打不开，换一张试试'); }
+  try { mine = await pack(await open(f)); scene = PHOTO; picks(); choose(PHOTO); note('');
+    if (mode === 'home') { write(true); setTimeout(() => { if (mode === 'write' && side === 'front') face('back'); }, 1500); } // 先看一眼照片，再翻到背面写信
+  } catch { note('That photo won\'t open. Try another one'); }
 };
-$('leave').onclick = () => (mode === 'gifted' ? resting() : write(true));
+// 上一步：卡片 → 松果 → 照片；信 → 照片 → 开场。写过的字都留着
+$('leave').onclick = () => {
+  if (mode === 'gifted') resting();
+  else if (mode !== 'write') write(true);
+  else if (side === 'back') { document.activeElement?.blur(); face('front'); note(''); } else welcome();
+};
 // 键盘弹出来会把窗口压矮，这时不重排，不然信纸会缩成一小块
 const typing = () => Object.values(F).includes(document.activeElement);
 addEventListener('resize', () => { if (!(typing() && innerWidth === W)) layout(); });
@@ -392,6 +410,6 @@ layout();
 picks();
 choose(4);
 face('front');
-if (!PREVIEW && location.hash.length > 1) receive(location.hash); else write();
+if (!PREVIEW && location.hash.length > 1) receive(location.hash); else if (PREVIEW) write(); else welcome();
 requestAnimationFrame(frame);
 document.fonts.load('18px "Fusion Pixel"', '信').then(fitNames, () => {}); // 字体到了再量一次名字的宽度

@@ -4,6 +4,8 @@ import { PHOTO } from './art.js';
 import { MAX_BYTES } from './photo.js';
 
 export const LIMITS = { body: 150, name: 10 };
+// 英文字母窄一半，两个算一个字
+export const size = (s) => chars(s).reduce((n, c) => n + (c.length === 1 && c < '\u0100' ? 0.5 : 1), 0);
 const PREFIX = 'l1.';
 
 function checksum(s) {
@@ -11,8 +13,8 @@ function checksum(s) {
   for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 0x01000193);
   return (x >>> 0).toString(36);
 }
-export const valid = ({ to, body, from }) => !!body.trim() && chars(body).length <= LIMITS.body && body.length <= 1200
-  && [to, from].every((s) => chars(s).length <= LIMITS.name && s.length <= 90 && !s.includes('\n'));
+export const valid = ({ to, body, from }) => !!body.trim() && size(body) <= LIMITS.body && body.length <= 1200
+  && [to, from].every((s) => size(s) <= LIMITS.name && s.length <= 90 && !s.includes('\n'));
 
 // 二维码里用的写法：每两个字节写成三个字符，只用大写字母、数字和几个符号
 const B41 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-.*$:';

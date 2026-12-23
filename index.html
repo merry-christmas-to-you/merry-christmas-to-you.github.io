@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#cbccce">
-<meta name="description" content="有人寄来一封信。种下它，会长出一棵圣诞树。">
+<meta name="description" content="Someone sent you a letter. Plant it, and it grows into a Christmas tree.">
 <title>Merry Christmas to You</title>
 <link rel="icon" href="data:,">
 <link rel="preload" href="fonts/fusion-pixel-12px-zh_hans.woff2" as="font" type="font/woff2" crossorigin>
@@ -28,26 +28,27 @@
 <body data-mode="write">
 <canvas id="stage" aria-hidden="true"></canvas>
 <main id="world">
-  <h1 class="sr">写一封信，封进松果，种成一棵圣诞树</h1>
+  <h1 class="sr">Write a letter, fold it into a pinecone, grow a Christmas tree</h1>
+  <div id="hello"><p>Send a friend<br>a Christmas tree</p><p>Grown from a photo of you together</p></div>
   <div id="card">
     <div id="turn">
-      <canvas id="front" class="face" width="824" height="1074" role="img" aria-label="信的正面：一张像素画"></canvas>
+      <canvas id="front" class="face" width="824" height="1074" role="img" aria-label="Front of the letter: a pixel picture"></canvas>
       <div id="back" class="face">
         <canvas id="paper" width="137" height="179" aria-hidden="true"></canvas>
-        <div class="row" id="rto"><input id="to" placeholder="称呼" aria-label="怎么称呼对方" autocomplete="off"><span>，</span></div>
-        <textarea id="body" placeholder="写下想说的话" aria-label="信" spellcheck="false"></textarea>
-        <div class="row" id="rfrom"><span>——</span><input id="from" placeholder="你的名字" aria-label="你的名字" autocomplete="off"></div>
+        <div class="row" id="rto"><input id="to" placeholder="Dear" aria-label="Who is it for" autocomplete="off"><span>,</span></div>
+        <textarea id="body" placeholder="Write what you want to say" aria-label="Letter" spellcheck="false"></textarea>
+        <div class="row" id="rfrom"><span>— </span><input id="from" placeholder="Your name" aria-label="Your name" autocomplete="off"></div>
       </div>
     </div>
   </div>
-  <img id="gift" alt="圣诞包装的二维码卡片，长按可以转发或打开这封信" hidden>
-  <button id="leave" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
+  <img id="gift" alt="A Christmas card with a QR code. Press and hold to send or open the letter" hidden>
+  <button id="leave" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
   <p id="note" role="status"></p>
   <div id="buttons"></div>
-  <div id="picks" role="group" aria-label="选一张画"></div>
+  <div id="picks" role="group" aria-label="Pick a drawing"></div>
 </main>
 <input id="file" type="file" accept="image/*" hidden>
-<input id="link" readonly aria-label="信的链接">
+<input id="link" readonly aria-label="Link to the letter">
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
