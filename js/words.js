@@ -2,7 +2,7 @@
 export const LANGS = ['en', 'zh-Hans', 'zh-Hant'];
 export const LABELS = ['English', '简体', '繁體'];
 const T = {
-  hello: ['Send a friend\na Christmas tree', '送朋友一棵圣诞树', '送朋友一棵聖誕樹'],
+  hello: ['Send someone\na Christmas tree', '送 TA 一棵圣诞树', '送 TA 一棵聖誕樹'],
   sub: ['Grown from a photo of you together', '用你们的合照种出来', '用你們的合照種出來'],
   photo: ['Choose a photo', '选一张合照', '選一張合照'],
   drawing: ['Pick a drawing', '用现成的画', '用現成的畫'],
@@ -16,12 +16,12 @@ const T = {
   plant: ['Plant the pinecone', '种下松果', '種下松果'],
   drag: ['Drag the pinecone into the snow', '把松果拖进雪里', '把松果拖進雪裡'],
   open: ['Open the letter', '打开信', '打開信'],
-  hold: ['Press and hold the picture to send it', '长按图片，发给朋友', '長按圖片，傳給朋友'],
-  give: ['Send this picture to your friend', '把这张图发给朋友', '把這張圖傳給朋友'],
+  hold: ['Press and hold the picture to send it', '长按图片，发给 TA', '長按圖片，傳給 TA'],
+  give: ['Send them this picture', '把这张图发给 TA', '把這張圖傳給 TA'],
   save: ['Save picture', '保存图片', '儲存圖片'],
   link: ['Copy link', '复制链接', '複製連結'],
   copied: ['Link copied', '链接已复制', '已複製連結'],
-  manual: ['Copy the link below and send it', '复制下面的链接，发给朋友', '複製下面的連結，傳給朋友'],
+  manual: ['Copy the link below and send it', '复制下面的链接，发给 TA', '複製下面的連結，傳給 TA'],
   lost: ['This letter got lost. The link may be incomplete', '这封信没有送到，链接可能不完整', '這封信沒有送到，連結可能不完整'],
   back: ['Back to send', '回去寄出', '回去寄出'],
   reply: ['Write back', '回一封', '回一封'],
