@@ -1,8 +1,8 @@
 // 自己的照片：裁成 3:4，压到两千多字节放进链接，再变成像素画；不上传
-import { canvas, clamp } from './util.js?v=67e3d1cc14';
-import { ART } from './art.js?v=67e3d1cc14';
+import { canvas, clamp } from './util.js?v=67e3d1cc15';
+import { ART } from './art.js?v=67e3d1cc15';
 
-import { SIZE, sizeFor, squeeze, expand } from './codec.js?v=67e3d1cc14';
+import { SIZE, sizeFor, squeeze, expand } from './codec.js?v=67e3d1cc15';
 
 export const MAX_BYTES = 2600; // 收信时最多接受这么大
 const TARGET = 1700; // 寄信时压到这么小，装得进二维码

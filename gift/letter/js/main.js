@@ -1,13 +1,13 @@
-import { canvas, chars, clamp, smooth, D, CARD } from './util.js?v=67e3d1cc14';
-import { ART, SCENES, PHOTO, paint, paintPaper, themeOf, toCanvas, css } from './art.js?v=67e3d1cc14';
-import { open, pack, unpack } from './photo.js?v=67e3d1cc14';
-import { encode, decode, LIMITS, valid, size } from './link.js?v=67e3d1cc14';
-import { Cone, DESK } from './cone.js?v=67e3d1cc14';
-import { temper } from './temper.js?v=67e3d1cc14';
-import { wrap } from './gift.js?v=67e3d1cc14';
-import { LANGS, LABELS, words } from './words.js?v=67e3d1cc14';
-import { Tree } from './tree.js?v=67e3d1cc14';
-import * as sound from './sound.js?v=67e3d1cc14';
+import { canvas, chars, clamp, smooth, D, CARD } from './util.js?v=67e3d1cc15';
+import { ART, SCENES, PHOTO, paint, paintPaper, themeOf, toCanvas, css } from './art.js?v=67e3d1cc15';
+import { open, pack, unpack } from './photo.js?v=67e3d1cc15';
+import { encode, decode, LIMITS, valid, size } from './link.js?v=67e3d1cc15';
+import { Cone, DESK } from './cone.js?v=67e3d1cc15';
+import { temper } from './temper.js?v=67e3d1cc15';
+import { wrap } from './gift.js?v=67e3d1cc15';
+import { LANGS, LABELS, words } from './words.js?v=67e3d1cc15';
+import { Tree } from './tree.js?v=67e3d1cc15';
+import * as sound from './sound.js?v=67e3d1cc15';
 
 const $ = (id) => document.getElementById(id);
 const HOST = (() => { try { return parent !== window && parent.__letter; } catch { return null; } })(); // 房间把这封信装在里面
@@ -495,6 +495,7 @@ choose(4);
 face('front');
 if (HOST && HOST.mode !== 'write') { // 先只露出雪地一样的底色，信到了再放松果
   $('card').hidden = true; setMode('wait');
+  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => HOST.ready?.()))); // 这一页真的画出来了，外面才撤掉遮挡
   Promise.resolve(HOST.code).then((c) => (c ? receive(typeof c === 'string' ? c : encode(c)) : HOST.none()));
 } else write();
 document.body.classList.toggle('own', !!HOST?.eggs);
