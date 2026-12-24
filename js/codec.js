@@ -1,13 +1,17 @@
-// 很小的图片压缩：8×8 余弦变换 + 自适应算术编码，没有文件头。一张照片八九百字节，装得进二维码
-import { clamp } from './util.js?v=c4206950c3';
+// 很小的图片压缩：8×8 余弦变换 + 自适应算术编码，没有文件头。一张照片一千六七百字节，装得进二维码
+import { clamp } from './util.js?v=67e3d1cc14';
 
-export const SIZE = { w: 144, h: 192 };
-const OLD = { w: 96, h: 128 }; // 第一版卡片里的照片，仍然要打得开
+// 1、2 是以前寄出去的卡片，仍然要打得开；现在寄的是 3
+const SIZES = { 1: { w: 96, h: 128 }, 2: { w: 144, h: 192 }, 3: { w: 192, h: 256 } };
+const NOW = 3;
+export const SIZE = SIZES[NOW];
+export const sizeFor = (bytes) => SIZES[bytes[0]];
+const quality = (v, b) => (v === 3 ? b / 4 : b); // 新版的清晰度分得更细，把能用的字节用满
 const ZIG = [0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63];
 const QY = [16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99];
 const QC = [17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99, 99, 99, 99, 99];
 // 新版的底色（每块的平均值）存得更准，不然压得狠了会一块一块的
-const table = (q, c, v) => { const s = q < 50 ? 50 / q : (100 - q) / 50; return Array.from({ length: 64 }, (_, i) => Math.max(1, (c ? QC[i] ?? 99 : QY[i]) * s * (v === 2 ? (i === 0 ? (c ? 0.45 : 0.6) : c && (i === 1 || i === 8) ? 0.7 : 1) : 1))); };
+const table = (b, c, v) => { const q = quality(v, b); const s = q < 50 ? 50 / q : (100 - q) / 50; return Array.from({ length: 64 }, (_, i) => Math.max(1, (c ? QC[i] ?? 99 : QY[i]) * s * (v > 1 ? (i === 0 ? (c ? 0.45 : 0.6) : c && (i === 1 || i === 8) ? 0.7 : 1) : 1))); };
 const COS = Array.from({ length: 64 }, (_, i) => Math.cos((((i >> 3) * 2 + 1) * (i & 7) * Math.PI) / 16) * ((i & 7) ? 0.5 : Math.SQRT1_2 / 2));
 
 function dct(b, back) {
@@ -85,10 +89,10 @@ export function squeeze(im, limit) {
   const coef = [Y, B, R].map((src, n) => { const W = n ? w / 2 : w; const f = frame(true, SIZE)[n]; const o = new Float64Array(f.q.length); for (let by = 0; by < f.h; by++) for (let bx = 0; bx < f.w; bx++) { const b = new Float64Array(64); for (let i = 0; i < 64; i++) b[i] = src[(by * 8 + (i >> 3)) * W + bx * 8 + (i & 7)]; o.set(dct(b), (by * f.w + bx) * 64); } return o; });
   const at = (q) => {
     const ps = frame(true, SIZE);
-    ps.forEach((p, n) => { const t = table(q, n > 0, 2); for (let i = 0; i < p.q.length; i++) { const k = i & 63; const v = coef[n][(i & ~63) + ZIG[k]] / t[ZIG[k]]; const a = Math.floor(Math.abs(v) + (k ? 0.36 : 0.5)); p.q[i] = v < 0 ? -a : a; } });
-    const io = new Writer(); walk(io, ps); return [2, q, ...io.end()];
+    ps.forEach((p, n) => { const t = table(q, n > 0, NOW); for (let i = 0; i < p.q.length; i++) { const k = i & 63; const v = coef[n][(i & ~63) + ZIG[k]] / t[ZIG[k]]; const a = Math.floor(Math.abs(v) + (!k ? 0.5 : k < 6 ? 0.38 : 0.3)); p.q[i] = v < 0 ? -a : a; } });
+    const io = new Writer(); walk(io, ps); return [NOW, q, ...io.end()];
   };
-  let lo = 2; let hi = 92; let best = at(lo);
+  let lo = 8; let hi = 255; let best = at(lo);
   while (lo < hi) { const q = (lo + hi + 1) >> 1; const o = at(q); if (o.length <= limit) { best = o; lo = q; } else hi = q - 1; }
   return Uint8Array.from(best);
 }
@@ -99,12 +103,12 @@ function seams(o, W, H, most) {
   for (let y = 8; y < H; y += 8) for (let x = 0; x < W; x++) fix(y * W + x, W);
 }
 export function expand(bytes) {
-  const v = bytes[0]; if ((v !== 1 && v !== 2) || bytes[1] < 2 || bytes[1] > 92) return null;
-  const { w, h } = v === 2 ? SIZE : OLD; const ps = frame(false, { w, h }); walk(new Reader(bytes.subarray(2)), ps);
+  const v = bytes[0]; if (!SIZES[v] || bytes[1] < (v === 3 ? 8 : 2) || (v !== 3 && bytes[1] > 92)) return null;
+  const { w, h } = SIZES[v]; const ps = frame(false, { w, h }); walk(new Reader(bytes.subarray(2)), ps);
   const px = ps.map((p, n) => {
     const W = n ? w / 2 : w; const o = new Float64Array(p.w * p.h * 64); const t = table(bytes[1], n > 0, v);
     for (let by = 0; by < p.h; by++) for (let bx = 0; bx < p.w; bx++) { const b = new Float64Array(64); for (let k = 0; k < 64; k++) b[ZIG[k]] = clamp(p.q[(by * p.w + bx) * 64 + k], -4096, 4096) * t[ZIG[k]]; dct(b, true).forEach((v, i) => { o[(by * 8 + (i >> 3)) * W + bx * 8 + (i & 7)] = v; }); }
-    if (v === 2) seams(o, W, p.h * 8, Math.min(34, t[0] / 5 + 4));
+    if (v > 1) seams(o, W, p.h * 8, Math.min(34, t[0] / 5 + 4));
     return o;
   });
   const im = new ImageData(w, h); const cw = w / 2; const ch = h / 2;

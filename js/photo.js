@@ -1,11 +1,11 @@
 // 自己的照片：裁成 3:4，压到两千多字节放进链接，再变成像素画；不上传
-import { canvas, clamp } from './util.js?v=c4206950c3';
-import { ART } from './art.js?v=c4206950c3';
+import { canvas, clamp } from './util.js?v=67e3d1cc14';
+import { ART } from './art.js?v=67e3d1cc14';
 
-import { SIZE, squeeze, expand } from './codec.js?v=c4206950c3';
+import { SIZE, sizeFor, squeeze, expand } from './codec.js?v=67e3d1cc14';
 
 export const MAX_BYTES = 2600; // 收信时最多接受这么大
-const TARGET = 1150; // 寄信时压到这么小，装得进二维码
+const TARGET = 1700; // 寄信时压到这么小，装得进二维码
 // 旧一点的手机没有 createImageBitmap，退回用 <img> 解码
 async function decode(blob, opt) {
   try { return await createImageBitmap(blob, opt); } catch { /* 往下走 */ }
@@ -67,19 +67,19 @@ function sizeOf(b) {
   }
   return null;
 }
-function finish(src, { w, h } = ART) {
+function finish(src, { w, h } = ART, colors = 40) {
   const c = canvas(w, h);
   const g = c.getContext('2d');
   g.imageSmoothingQuality = 'high';
   g.drawImage(src, 0, 0, w, h);
-  return pixelate(g.getImageData(0, 0, w, h));
+  return pixelate(g.getImageData(0, 0, w, h), colors);
 }
 export async function unpack(bytes) {
   if (bytes[0] !== 0xff) {
     const im = expand(bytes);
     if (!im) return null;
     const c = canvas(im.width, im.height); c.getContext('2d').putImageData(im, 0, 0);
-    return finish(c, bytes[0] === 2 ? SIZE : ART); // 新照片一格对一格，比自带的画细一点
+    return finish(c, bytes[0] === 1 ? ART : sizeFor(bytes), bytes[0] === 3 ? 128 : 40); // 新照片一格对一格，颜色也多留一些，只剩一点像素感
   }
   const size = sizeOf(bytes);
   if (!size || size[0] < 8 || size[1] < 8 || size[0] > ART.w || size[1] > ART.h) return null;
@@ -90,8 +90,8 @@ export async function unpack(bytes) {
   }
 }
 
-// 收成 40 个颜色，稍微提一点对比和饱和，压缩的脏点也就看不见了
-function pixelate(im) {
+// 收成几十个颜色，稍微提一点对比和饱和，压缩的脏点也就看不见了
+function pixelate(im, colors) {
   const d = im.data;
   const pts = [];
   for (let i = 0; i < d.length; i += 4) {
@@ -108,7 +108,7 @@ function pixelate(im) {
     }
     return best;
   };
-  while (boxes.length < 40) {
+  while (boxes.length < colors) {
     const s = boxes.map((b) => spread(b)[0] * Math.sqrt(b.length));
     const i = s.indexOf(Math.max(...s));
     if (!s[i]) break;
