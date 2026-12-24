@@ -95,3 +95,5 @@ html:has(body.over){background:transparent}
 body.over #hush,body.over #by{display:none}
 body[data-mode=wait] #buttons{display:none}
 @media (prefers-reduced-motion:reduce){body.egg #egg{animation:none;text-shadow:0 0 6px #e0962caa}}
+
+body[data-mode=wait]::after{content:'';position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#fff;box-shadow:0 0 16px 5px #fff;opacity:0;animation:waiting 2.4s ease-in-out 1.6s infinite}@keyframes waiting{50%{opacity:.95}}

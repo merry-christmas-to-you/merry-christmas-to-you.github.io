@@ -1,7 +1,7 @@
 // 圣诞树上的东西：松针的绿、彩球、灯串
-import { clamp, lerp } from './util.js?v=67e3d1cc15';
-import { lum } from './art.js?v=67e3d1cc15';
-import { lch } from './temper.js?v=67e3d1cc15';
+import { clamp, lerp } from './util.js?v=67e3d1cc16';
+import { lum } from './art.js?v=67e3d1cc16';
+import { lch } from './temper.js?v=67e3d1cc16';
 
 // 彩球就是照片里的松子：挑几个鲜艳的、和这棵树拉得开的颜色
 function paints(im, tm) {
