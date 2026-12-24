@@ -1,0 +1,4 @@
+cat.glb: "Toon Cat FREE" by Omabuarts Studio, CC BY 4.0 (recolored, re-animated)
+https://sketchfab.com/3d-models/toon-cat-free-b2bd1ee7858444bda366110a2d960386
+https://creativecommons.org/licenses/by/4.0/
+Sounds: OpenGameArt / BigSoundBank, CC0. Font: ZCOOL KuaiLe, SIL OFL 1.1
