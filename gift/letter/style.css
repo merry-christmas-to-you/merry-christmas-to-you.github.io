@@ -85,8 +85,14 @@ body:not([data-mode=write]) #picks,body[data-side=back] #picks{opacity:0;visibil
 body:not(.own):not([data-mode=read]) #eggs,body.over #eggs{visibility:hidden}
 body[data-mode=read] #egg::placeholder{opacity:0}
 body.egg #eggs{cursor:pointer}
+#eggs{overflow:visible}#eggs::before,#eggs::after{content:'';position:absolute;pointer-events:none;opacity:0}
+body.egg #eggs::after{left:196px;top:31px;width:33px;height:39px;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 13' shape-rendering='crispEdges'><path fill='%23462620' d='M3 0h1v1h-1zM4 0h1v1h-1zM2 1h1v1h-1zM5 1h1v1h-1zM2 2h1v1h-1zM5 2h1v1h-1zM2 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM2 4h1v1h-1zM5 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM8 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM10 6h1v1h-1zM0 7h1v1h-1zM10 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM2 9h1v1h-1zM10 9h1v1h-1zM2 10h1v1h-1zM9 10h1v1h-1zM3 11h1v1h-1zM9 11h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1z'/><path fill='%23fff7e8' d='M3 1h1v1h-1zM4 1h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM9 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM9 6h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM9 7h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1zM9 9h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM6 11h1v1h-1zM7 11h1v1h-1zM8 11h1v1h-1z'/></svg>") center/100% 100% no-repeat;animation:poke 1.7s steps(1) infinite}
+body.egg #eggs::before{left:191px;top:20px;width:24px;height:24px;border-radius:50%;border:3px solid #e0962c;animation:ripple 1.7s ease-out infinite}
+@keyframes poke{0%,100%{opacity:1;transform:translateY(6px)}45%{opacity:1;transform:translateY(3px)}52%{opacity:1;transform:none}72%{opacity:1;transform:translateY(3px)}}
+@keyframes ripple{0%,50%{opacity:0;transform:scale(.2)}56%{opacity:.9;transform:scale(.35)}100%{opacity:0;transform:scale(1.5)}}
+body.blank #eggs::before,body.blank #eggs::after,body.over #eggs::before,body.over #eggs::after{display:none}
 body.egg #egg{animation:egg 2.6s ease-in-out infinite}
-@keyframes egg{0%,100%{text-shadow:0 0 0 #e0962c00}50%{text-shadow:0 0 9px #e0962ccc}}
+@keyframes egg{0%,100%{text-shadow:0 0 0 #e0962c00}50%{text-shadow:0 0 11px #e0962c}}
 .mirror{position:absolute;margin:0;padding:0;overflow-wrap:break-word;color:transparent}
 body.blank :is(#back .row,#body,#egg){opacity:0}
 body.blank #egg{animation:none}
@@ -94,6 +100,6 @@ body.over{background:transparent!important}
 html:has(body.over){background:transparent}
 body.over #hush,body.over #by{display:none}
 body[data-mode=wait] #buttons{display:none}
-@media (prefers-reduced-motion:reduce){body.egg #egg{animation:none;text-shadow:0 0 6px #e0962caa}}
+@media (prefers-reduced-motion:reduce){body.egg #eggs::after{animation:none;opacity:1}body.egg #eggs::before{animation:none}body.egg #egg{animation:none;text-shadow:0 0 6px #e0962caa}}
 
 body[data-mode=wait]::after{content:'';position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#fff;box-shadow:0 0 16px 5px #fff;opacity:0;animation:waiting 2.4s ease-in-out 1.6s infinite}@keyframes waiting{50%{opacity:.95}}

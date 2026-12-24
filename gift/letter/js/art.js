@@ -1,5 +1,5 @@
 // 像素画：六张自带的画、信纸花边，全部用代码画
-import { rng, clamp, lerp, canvas, TAU } from './util.js?v=67e3d1cc16';
+import { rng, clamp, lerp, canvas, TAU } from './util.js?v=67e3d1cc17';
 
 export const ART = { w: 120, h: 160 };
 export const PAPER = { w: 137, h: 179 };
